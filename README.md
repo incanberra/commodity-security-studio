@@ -13,7 +13,7 @@ See [QUICKSTART.md](QUICKSTART.md) for a nontechnical user guide.
 - Optional trailing averages, custom titles/subtitles/notes/credit, themes, per-series colours, monochrome patterns, serif typography, event markers and axis controls.
 - PNG exports at 1200–6000 pixels with 300 dpi metadata, source notes, observation/retrieval dates and transformation notes. 16:9, 4:3 and square formats.
 - CSV audit exports, browser-local saved settings, portable JSON recipes.
-- Server-side IMF connection, six-hour successful-response cache, explicit refresh, labelled verified snapshot fallback.
+- Server-side IMF connection, up to six-hour isolate-memory cache, explicit refresh, labelled verified snapshot fallback. Isolate restarts retrieve fresh data.
 - Accessible controls, responsive interface and in-app methodology.
 
 ## Run and verify

@@ -9,11 +9,11 @@ const headers = {
   'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
 };
 const json=value=>new Response(JSON.stringify(value),{headers:{...headers,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
+// Sites isolates can reuse public IMF data, but cannot access Cloudflare's default cache.
+let cachedData = null;
 async function getData(request,ctx){
   const force=new URL(request.url).searchParams.get('refresh')==='1';
-  const cache=typeof caches!=='undefined'?caches.default:null;
-  const key=new Request(new URL('/__imf_monthly_cache_v1',request.url));
-  if(cache&&!force){const found=await cache.match(key);if(found){const data=await found.json();return json({...data,cached:true});}}
+  if(cachedData&&!force&&Date.now()-Date.parse(cachedData.retrievedAt)<21600000)return json({...cachedData,cached:true});
   try{
     const codes=CATALOGUE.map(s=>s.id).join('+');
     const url=API_BASE+'G001.'+codes+'.USD+INDEX.M';
@@ -22,9 +22,9 @@ async function getData(request,ctx){
     const series=normaliseRows(parseCSV(await response.text()),CATALOGUE);
     if(series.some(s=>!s.points.length))throw new Error('IMF returned incomplete commodity coverage');
     const data={series,retrievedAt:new Date().toISOString(),sourceUrl:SOURCE_URL,apiUrl:url,dataset:'IMF.RES:PCPS(9.0.0)',frequency:'M',snapshot:false,fallback:false,cached:false};
-    if(cache){const task=cache.put(key,new Response(JSON.stringify(data),{headers:{'Cache-Control':'public, max-age=21600','Content-Type':'application/json'}}));if(ctx?.waitUntil)ctx.waitUntil(task);else await task;}
+    cachedData=data;
     return json(data);
-  }catch{return json({...SNAPSHOT,snapshot:true,fallback:true,cached:false,warning:'The live IMF request failed. This is the verified bundled IMF snapshot; check the retrieval date.'});}
+  }catch(error){return json({...SNAPSHOT,snapshot:true,fallback:true,cached:false,failureReason:String(error?.message||'IMF connection unavailable').slice(0,200),warning:'The live IMF request failed. This is the verified bundled IMF snapshot; check the retrieval date.'});}
 }
 export default {
   async fetch(request,env,ctx){
