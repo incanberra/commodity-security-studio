@@ -14,3 +14,10 @@ Validated on 8 October 2026 (Australia/Sydney).
 - Visual review identified and corrected spacing between the horizontal axis and source footer. Dark-theme default line colours were adjusted for contrast. Series order now follows the user's selection consistently in the chart and colour controls.
 
 The tests validate calculations and rendering behavior, not the accuracy of IMF source observations or benchmark representativeness. Specialist price units needing reconciliation are deliberately exposed as IMF indices. Snapshot fallback is explicitly labelled.
+
+## Selectable event markers update
+
+- Expanded to 15 events with primary-source links and monthly reference dates.
+- All 17 tests pass, including individual event filtering, range boundaries, legacy recipe defaults, empty choices and layout in all three export formats.
+- Browser testing verified Select in range, individual removal and a three-event PNG download at 2400 × 1350 pixels. Selected dates and the numbered key appear in the export.
+- Event choices are included in existing saved-chart and recipe settings.
