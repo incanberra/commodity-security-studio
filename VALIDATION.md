@@ -28,3 +28,9 @@ The tests validate calculations and rendering behavior, not the accuracy of IMF 
 - The Iran marker is February 2026, the launch of Operation Epic Fury on 28 February, confirmed by CENTCOM’s official release on DVIDS and selected by the user.
 - All 17 checks passed. Tests cover removal of unsupported event IDs from older recipes, event filtering and dated keys in all export formats.
 - Local browser verification showed exactly five choices, five markers for the full date range, and four markers after deselecting US attacks Iran.
+
+## Direct event labels update
+
+- Replaced numbered event markers and the lower event key with vertical names directly beside each dashed line. Long names wrap; close labels can switch sides or move down to avoid overlap.
+- All 17 checks passed, including labels within plot bounds, non-overlap and removal of event numbering in each export format.
+- Browser verification and an actual 2400 × 1350 PNG download showed all five event names beside their lines across the full available energy date range.

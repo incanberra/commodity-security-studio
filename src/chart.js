@@ -22,11 +22,10 @@ export function renderChart(data,settings,provenance){
   else sourceLines.push((settings.mode==='yoy'?'Change from the same month one year earlier.':'Change from the previous month.')+' Missing observations remain gaps.');
   if(settings.events)sourceLines.push('Event markers are contextual and do not establish causation.');
   const markedEvents=visibleEvents(settings,monthFromNumber(data.start),monthFromNumber(data.end));
-  const eventRows=Math.ceil(markedEvents.length/3),eventSpace=eventRows?eventRows*18+18:0;
   const footerLines=[...noteLines,...sourceLines];
   const legendY=55+titleLines.length*36+(subtitleLines.length?subtitleLines.length*23+12:8);
   const legendRows=Math.ceil(data.series.length/3), top=legendY+legendRows*30+44;
-  const left=100,right=settings.endLabels?W-130:W-65,bottom=H-100-footerLines.length*19-eventSpace;
+  const left=100,right=settings.endLabels?W-130:W-65,bottom=H-100-footerLines.length*19;
   if(bottom-top<130)throw new Error('There is too much text for this chart format. Shorten the title or note, or use 4:3 / square format.');
   const values=data.series.flatMap(s=>s.points.map(p=>p.value).filter(v=>v!==null));
   const logarithmic=settings.scale==='log';
@@ -54,20 +53,37 @@ export function renderChart(data,settings,provenance){
   svg+=`<line x1="${left}" x2="${right}" y1="${bottom}" y2="${bottom}" stroke="${grid}"/>`;
   const step=Math.max(1,Math.ceil((data.end-data.start)/6));
   for(let m=data.start;m<=data.end;m+=step){const date=Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0');svg+=text(x(m),bottom+27,dateLabel(date),12,muted,'text-anchor="middle"');}
-  // Numbered markers keep nearby event labels out of the plotting area.
-  const lanes=[-Infinity,-Infinity,-Infinity];
-  markedEvents.forEach((event,i)=>{const m=Number(event.date.slice(0,4))*12+Number(event.date.slice(5))-1,xx=x(m);let lane=lanes.findIndex(last=>xx-last>=25);if(lane<0)lane=lanes.indexOf(Math.min(...lanes));lanes[lane]=xx;const yy=top+12+lane*23;
-    svg+=`<g data-event="${event.id}"><title>${escapeXML(dateLabel(event.date)+': '+event.label)}</title><line x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}" stroke="${muted}" stroke-dasharray="3 5" stroke-opacity=".55"/><circle cx="${xx}" cy="${yy}" r="10" fill="${bg}" stroke="${muted}"/>`+text(xx,yy+3.5,i+1,10,ink,'text-anchor="middle"')+'</g>';
+  const eventLabels=[];
+  // Direct labels run alongside each marker; wrap long names and move close labels down.
+  markedEvents.forEach(event=>{
+    const m=Number(event.date.slice(0,4))*12+Number(event.date.slice(5))-1,xx=x(m),lines=wrap(event.label,20);
+    const width=lines.length*14,height=Math.max(...lines.map(line=>line.length))*7.2+8;
+    const options=[xx+8,xx-8-width].filter(lx=>lx>=left&&lx+width<=right);
+    let box;
+    for(let yy=top+10;yy+height<=bottom-4&&!box;yy+=height+10){
+      for(const lx of options){const candidate={x:lx,y:yy,width,height};
+        if(!eventLabels.some(other=>candidate.x<other.x+other.width+4&&candidate.x+candidate.width+4>other.x&&candidate.y<other.y+other.height+4&&candidate.y+candidate.height+4>other.y)){box=candidate;break;}
+      }
+    }
+    if(!box)throw new Error('The selected event labels are too close together for this date range. Choose fewer events or shorten the date range.');
+    eventLabels.push({...box,id:event.id,label:event.label,lines,xx});
+    svg+=`<g data-event="${event.id}"><title>${escapeXML(dateLabel(event.date)+': '+event.label)}</title><line x1="${xx}" x2="${xx}" y1="${top}" y2="${bottom}" stroke="${muted}" stroke-dasharray="3 5" stroke-opacity=".55"/></g>`;
   });
-  markedEvents.forEach((event,i)=>{svg+=text(62+(i%3)*360,bottom+53+Math.floor(i/3)*18,(i+1)+'. '+dateLabel(event.date)+' · '+event.label,10.5,muted);});
   let endings=[];
   data.series.forEach((s,i)=>{let path='',pen=false;s.points.forEach(p=>{if(p.value===null){pen=false;return;}const m=Number(p.date.slice(0,4))*12+Number(p.date.slice(5))-1;path+=(pen?' L':'M')+x(m).toFixed(2)+' '+y(p.value).toFixed(2);pen=true;});svg+=`<path d="${path}" clip-path="url(#plot-clip)" fill="none" stroke="${colours[i]}" stroke-width="${settings.lineWidth}" stroke-linejoin="round" stroke-linecap="round" ${dashes[i]?`stroke-dasharray="${dashes[i]}"`:''}/>`;const last=s.points.filter(p=>p.value!==null).at(-1);if(last){const m=Number(last.date.slice(0,4))*12+Number(last.date.slice(5))-1,yy=y(last.value);if(yy>=top&&yy<=bottom){svg+=`<circle cx="${x(m)}" cy="${yy}" r="3.5" fill="${colours[i]}"/>`;endings.push({i,value:last.value,date:last.date,m,yy,labelY:yy});}}});
   if(settings.endLabels){endings.sort((a,b)=>a.yy-b.yy);for(let i=0;i<endings.length;i++)endings[i].labelY=Math.max(endings[i].yy,i?endings[i-1].labelY+19:top+5);if(endings.at(-1)?.labelY>bottom){endings.at(-1).labelY=bottom;for(let i=endings.length-2;i>=0;i--)endings[i].labelY=Math.min(endings[i].labelY,endings[i+1].labelY-19);}endings.forEach(e=>{svg+=`<path d="M${x(e.m)+5} ${e.yy} L${right+9} ${e.labelY}" stroke="${colours[e.i]}" stroke-width="1" stroke-opacity=".4" fill="none"/>`+text(right+15,e.labelY+4,numberLabel(e.value),12,colours[e.i],'font-weight="600"');});}
+  eventLabels.forEach(event=>{
+    svg+=`<g class="event-label" data-event-label="${event.id}" aria-label="${escapeXML(event.label)}">`;
+    event.lines.forEach((line,i)=>{const lx=event.x+11+i*14;
+      svg+=text(lx,event.y,line,12,muted,`transform="rotate(-90 ${lx} ${event.y})" text-anchor="end" paint-order="stroke" stroke="${bg}" stroke-width="4" stroke-linejoin="round"`);
+    });
+    svg+='</g>';
+  });
   const footerY=H-30-footerLines.length*19;
   svg+=`<line x1="62" x2="${W-62}" y1="${footerY-17}" y2="${footerY-17}" stroke="${grid}"/>`;
   footerLines.forEach((line,i)=>svg+=text(62,footerY+i*19,line,i<noteLines.length?12:10.5,i<noteLines.length?ink:muted));
   svg+='</g></svg>';
-  return {svg,plot:{left,right,top,bottom,W,H},latest,colours,clipped:settings.scale==='manual'&&values.some(v=>v<min||v>max)};
+  return {svg,eventLabels,plot:{left,right,top,bottom,W,H},latest,colours,clipped:settings.scale==='manual'&&values.some(v=>v<min||v>max)};
 }
 function monthFromNumber(m){return Math.floor(m/12)+'-'+String(m%12+1).padStart(2,'0');}
 function niceStep(n){const power=10**Math.floor(Math.log10(n||1));const fraction=n/power;return (fraction<=1?1:fraction<=2?2:fraction<=2.5?2.5:fraction<=5?5:10)*power;}

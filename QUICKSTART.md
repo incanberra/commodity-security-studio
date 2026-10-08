@@ -6,7 +6,7 @@ Open https://commodity-security-studio.incanberra.chatgpt.site in your browser. 
 2. Leave **Indexed comparison** selected when comparing different types of commodity. Use **Original prices / IMF index** when the selected series have matching units.
 3. Set the dates. Give the chart a title that communicates your point, then add your subtitle, analyst note and practice name.
 4. Open **Design & export settings** to change colours, typography, chart proportions, line weight and image resolution.
-5. Open **Global event markers**, turn on **Show global event markers**, and tick individual events. **Select in range** selects all events inside your current chart dates; **Clear** removes the selection. Events outside the dates are labelled and retained for future ranges. Your choices are saved in recipes.
+5. Open **Global event markers**, turn on **Show global event markers**, and tick individual events. **Select in range** selects all events inside your current chart dates; **Clear** removes the selection. Events outside the dates are labelled and retained for future ranges. Event names appear directly beside the dashed lines. Your choices are saved in recipes.
 6. Select **Download PNG**, then insert the downloaded image into your report or slides. The default is 2400 × 1350 pixels. The file includes 300 dpi print metadata.
 
 **Repeat work:** Save chart keeps the settings in this browser. Export recipe downloads a small settings file that you can import on another device. Recipes reuse settings with the current data; keep the PNG and CSV if you need a record of a specific release.
