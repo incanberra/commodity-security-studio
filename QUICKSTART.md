@@ -18,3 +18,5 @@ Open https://commodity-security-studio.incanberra.chatgpt.site in your browser. 
 **Specialist minerals:** Cobalt, lithium, chromium, vanadium and rare earth carbonate use IMF indices because their original price labels require further unit reconciliation. The rare earth carbonate series is one benchmark, not a basket of all rare earth elements.
 
 The Data & methodology tab explains selection judgments, coverage and calculations. Prices measure benchmark price movements; they do not by themselves measure physical supply security.
+
+**Event list:** China joins WTO (December 2001), Lehman Brothers collapse (September 2008), COVID-19 pandemic (March 2020), Russia invades Ukraine (February 2022), and US attacks Iran (February 2026, Operation Epic Fury). Older recipes retain their remaining supported events; removed events are omitted.

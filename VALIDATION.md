@@ -21,3 +21,10 @@ The tests validate calculations and rendering behavior, not the accuracy of IMF 
 - All 17 tests pass, including individual event filtering, range boundaries, legacy recipe defaults, empty choices and layout in all three export formats.
 - Browser testing verified Select in range, individual removal and a three-event PNG download at 2400 × 1350 pixels. Selected dates and the numbered key appear in the export.
 - Event choices are included in existing saved-chart and recipe settings.
+
+## Five-event catalogue update
+
+- Reduced choices to China joins WTO, Lehman Brothers collapse, COVID-19 pandemic, Russia invades Ukraine and US attacks Iran.
+- The Iran marker is February 2026, the launch of Operation Epic Fury on 28 February, confirmed by CENTCOM’s official release on DVIDS and selected by the user.
+- All 17 checks passed. Tests cover removal of unsupported event IDs from older recipes, event filtering and dated keys in all export formats.
+- Local browser verification showed exactly five choices, five markers for the full date range, and four markers after deselecting US attacks Iran.
