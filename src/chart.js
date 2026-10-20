@@ -231,10 +231,17 @@ export function renderChart(data, settings, provenance) {
       ),
     );
   }
-  if (settings.credit) sourceText.push(settings.credit);
+  const automaticNotation = sourceText.join("\n");
+  const notation = settings.notationBlock ?? automaticNotation;
+  const displayedNotation = notation.split(/\r?\n/);
+  if (settings.credit) displayedNotation.push(settings.credit);
   const noteLines = wrapText(settings.note, contentWidth, sizes.note);
-  const sourceLines = sourceText.flatMap((line) =>
-    wrapText(line, contentWidth, sizes.source),
+  const sourceLines = displayedNotation.flatMap((line) =>
+    line.trim()
+      ? wrapText(line, contentWidth, sizes.source)
+      : notation.trim()
+        ? [""]
+        : [],
   );
   const footerHeight =
     noteLines.length * sizes.note * 1.35 +
@@ -685,6 +692,8 @@ export function renderChart(data, settings, provenance) {
   svg += "</g></svg>";
   return {
     svg,
+    notation,
+    automaticNotation,
     eventLabels,
     plot: { left, right, top, bottom, W, H },
     latest,

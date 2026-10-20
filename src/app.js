@@ -119,8 +119,13 @@ function syncFields() {
   for (const field of fieldNames) {
     const input = $(field);
     if (typeof DEFAULTS[field] === "boolean") input.checked = settings[field];
-    else input.value = settings[field];
+    else input.value = fieldValue(field);
   }
+}
+function fieldValue(field) {
+  return field === "notationBlock"
+    ? (settings.notationBlock ?? rendered?.automaticNotation ?? "")
+    : settings[field];
 }
 function scheduleRender() {
   if (frame) return;
@@ -569,6 +574,11 @@ function render() {
     const nextRendered = renderChart(next, settings, payload);
     current = next;
     rendered = nextRendered;
+    if ($("notationBlock").value !== rendered.notation)
+      $("notationBlock").value = rendered.notation;
+    $("resetNotation").disabled =
+      settings.notationBlock === null &&
+      settings.sourceNotation === DEFAULTS.sourceNotation;
     valid = true;
     $("chart").innerHTML = rendered.svg;
     $("hover").hidden = true;
@@ -797,11 +807,16 @@ for (const field of fieldNames) {
     // Leave partially entered fields alone; other controls can safely be synchronised.
     for (const name of fieldNames.filter((name) => name !== field)) {
       if (typeof DEFAULTS[name] === "boolean") $(name).checked = settings[name];
-      else $(name).value = settings[name];
+      else $(name).value = fieldValue(name);
     }
     edit();
   });
 }
+$("resetNotation").addEventListener("click", () => {
+  settings.notationBlock = null;
+  settings.sourceNotation = DEFAULTS.sourceNotation;
+  edit();
+});
 $("search").addEventListener("input", updateCatalogue);
 $("clear").addEventListener("click", () => {
   settings.ids = [];

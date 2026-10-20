@@ -4,7 +4,7 @@ Implementation review: 21 October 2026 (Australia/Sydney).
 
 ## Observed results
 
-- 31 unit and regression tests passed.
+- 32 unit and regression tests passed.
 - 27 browser tests passed across desktop, tablet and phone viewports.
 - Formatting checks passed.
 - Build and packaged artifact validation passed, including the snapshot endpoint and all 11 browser asset routes.
@@ -25,7 +25,7 @@ The unit/regression suite covers:
 - Legacy recipe/save migration and distinct IDs for same-title charts.
 - Frozen briefing round trips, invalid observation rejection and protection against background replacement.
 - Custom-axis disclosures in SVG and audit CSV.
-- Editable source notation, escaped SVG text, audit CSV provenance, saved settings and frozen-briefing round trips, and compatibility with older recipes.
+- Full notation editing and hiding, automatic regeneration, escaped SVG text, audit CSV provenance, saved settings and frozen-briefing round trips, and compatibility with older citation-only recipes.
 - Publication presets, measured text wrapping, event labels/key/line modes and PNG physical-resolution metadata.
 - Descriptive endpoint/peak comparisons with undefined ratios omitted.
 
@@ -36,7 +36,7 @@ The browser suite exercises desktop (1365 × 1000), tablet (1024 × 900) and pho
 - Invalid-to-valid bounds editing with last-valid preview preservation.
 - Mixed-unit recovery, separate saves, explicit updates and removal undo.
 - Actual PNG/SVG/frozen-briefing downloads; PNG dimensions and physical-resolution metadata are checked from the downloaded bytes.
-- Source notation editing, saved-chart reopening, SVG/frozen export retention and blank-to-default recovery on all three screen sizes.
+- Full multiline notation editing, saved-chart reopening, SVG/frozen export retention, clearing and automatic restoration on all three screen sizes.
 - Frozen import/return-to-current-data, settings import, unbroken-title SVG bounds.
 - Page overflow, desktop editor placement, mobile drawer and Escape/focus return.
 - Whole-chart viewport fitting, visible enlarge/fit transitions, scroll-position reset, portrait formats and window resizing, including wide/short screens. Export dimensions remain unchanged.

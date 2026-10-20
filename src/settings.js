@@ -35,6 +35,7 @@ export const DEFAULTS = {
   note: "",
   credit: "",
   sourceNotation: DEFAULT_SOURCE_NOTATION,
+  notationBlock: null,
   mode: "index",
   start: "2021-09",
   end: "2026-09",
@@ -78,6 +79,8 @@ export function validateRecipe(input) {
     ),
   ].slice(0, 6);
   s.eventIds = normaliseEventIds(s.eventIds);
+  s.notationBlock =
+    s.notationBlock == null ? null : String(s.notationBlock).slice(0, 1500);
   for (const field of [
     "title",
     "subtitle",

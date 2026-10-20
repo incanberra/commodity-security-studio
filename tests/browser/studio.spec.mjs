@@ -258,10 +258,18 @@ test("PNG, vector SVG and frozen briefing downloads preserve size and provenance
   page,
 }) => {
   await editor(page, "Design");
+  await expect(page.getByLabel("Source notation", { exact: true })).toHaveValue(
+    /Source:.*\nObservations .*\nIMF API observations\nRebased to/,
+  );
   const notation =
-    "Source: IMF commodity data; analysis by Research & Strategy.";
+    "Source: IMF; analysis by Research & Strategy.\nCoverage: selected months.\nRetrieved: checked by author.\nMethod: indexed prices.";
   await page.getByLabel("Source notation", { exact: true }).fill(notation);
-  await expect(page.locator("#chart")).toContainText(notation);
+  for (const line of notation.split("\n"))
+    await expect(page.locator("#chart")).toContainText(line);
+  await expect(page.locator("#chart")).not.toContainText(
+    "IMF API observations",
+  );
+  await expect(page.locator("#chart")).not.toContainText("Rebased to");
   await editor(page, "Export");
   await page
     .getByRole("button", { name: "Save new copy", exact: true })
@@ -297,7 +305,9 @@ test("PNG, vector SVG and frozen briefing downloads preserve size and provenance
   const source = await readFile(await svg.path(), "utf8");
   expect(source).toContain('width="160mm"');
   expect(source).toContain("<path");
-  expect(source).toContain(notation.replaceAll("&", "&amp;"));
+  for (const line of notation.split("\n"))
+    expect(source).toContain(line.replaceAll("&", "&amp;"));
+  expect(source).not.toContain("IMF API observations");
   await page
     .getByRole("button", { name: "More exports", exact: false })
     .click();
@@ -313,7 +323,7 @@ test("PNG, vector SVG and frozen briefing downloads preserve size and provenance
   const parsed = JSON.parse(await readFile(path, "utf8"));
   expect(parsed.data.series).toHaveLength(4);
   expect(parsed.data.retrievedAt).toBe(SNAPSHOT.retrievedAt);
-  expect(parsed.settings.sourceNotation).toBe(notation);
+  expect(parsed.settings.notationBlock).toBe(notation);
   await editor(page, "Export");
   await page.locator("#importRecipe").setInputFiles(path);
   await preview(page);
@@ -323,7 +333,15 @@ test("PNG, vector SVG and frozen briefing downloads preserve size and provenance
     notation,
   );
   await page.getByLabel("Source notation", { exact: true }).fill("");
+  await expect(page.locator("#chart")).not.toContainText("Source:");
+  await expect(page.locator("#chart")).not.toContainText("Rebased to");
+  await page
+    .getByRole("button", { name: "Use automatic notation", exact: true })
+    .click();
   await expect(page.locator("#chart")).toContainText(DEFAULTS.sourceNotation);
+  await expect(page.getByLabel("Source notation", { exact: true })).toHaveValue(
+    /Observations .*\nFrozen briefing observations\nRebased to/,
+  );
   await editor(page, "Series");
   await expect(
     page.getByRole("checkbox", { name: "Copper", exact: true }),

@@ -49,9 +49,7 @@ test("custom source notation survives settings and frozen exports without changi
   assert.match(chart.svg, /Verified bundled IMF snapshot/);
   const csv = auditCSV(data, settings, SNAPSHOT, chart);
   assert.match(csv, /"source_notation"/);
-  assert.ok(
-    csv.includes('"' + settings.sourceNotation.replaceAll('"', '""') + '"'),
-  );
+  assert.ok(csv.includes('"' + chart.notation.replaceAll('"', '""') + '"'));
   assert.ok(csv.includes(SNAPSHOT.dataset));
   for (const sourceNotation of [undefined, "", "  "]) {
     assert.ok(
@@ -63,6 +61,60 @@ test("custom source notation survives settings and frozen exports without changi
   const legacy = recipeFor(DEFAULTS);
   delete legacy.settings.sourceNotation;
   assert.equal(validateRecipe(legacy).sourceNotation, DEFAULT_SOURCE_NOTATION);
+  delete legacy.settings.notationBlock;
+  assert.equal(validateRecipe(legacy).notationBlock, null);
+});
+
+test("the entire notation block can be replaced or hidden and round trips verbatim", () => {
+  const notationBlock =
+    'Source: Research & analysis <team>.\nCoverage: selected months.\nRetrieved: checked by author.\nMethod: custom "base".';
+  const settings = { ...DEFAULTS, notationBlock };
+  assert.equal(
+    validateRecipe(recipeFor(settings)).notationBlock,
+    notationBlock,
+  );
+  assert.equal(
+    migrateSaved([recipeFor(settings)])[0].settings.notationBlock,
+    notationBlock,
+  );
+  const frozen = openBriefing(freezeBriefing(settings, SNAPSHOT));
+  assert.equal(frozen.settings.notationBlock, notationBlock);
+  assert.equal(frozen.payload.retrievedAt, SNAPSHOT.retrievedAt);
+  for (const preset of Object.values(OUTPUT_PRESETS)) {
+    const s = { ...settings, ...preset };
+    const data = chartData(SNAPSHOT.series, s);
+    const chart = renderChart(data, s, SNAPSHOT);
+    assert.equal(chart.notation, notationBlock);
+    assert.match(chart.svg, /Research &amp; analysis &lt;team&gt;/);
+    assert.doesNotMatch(
+      chart.svg,
+      /Observations Sept|Rebased to|Verified bundled IMF snapshot/,
+    );
+    const csv = auditCSV(data, s, SNAPSHOT, chart);
+    assert.ok(csv.includes('"' + notationBlock.replaceAll('"', '""') + '"'));
+    assert.ok(csv.includes(SNAPSHOT.dataset));
+    assert.ok(csv.includes(SNAPSHOT.retrievedAt));
+    const hidden = renderChart(data, { ...s, notationBlock: "" }, SNAPSHOT);
+    assert.equal(hidden.notation, "");
+    assert.doesNotMatch(
+      hidden.svg,
+      /Observations Sept|Rebased to|Verified bundled IMF snapshot/,
+    );
+    const automatic = renderChart(
+      data,
+      { ...s, notationBlock: null },
+      SNAPSHOT,
+    );
+    assert.equal(automatic.notation, automatic.automaticNotation);
+    assert.match(
+      automatic.notation,
+      /Observations Sept.*Retrieved.*\nVerified bundled IMF snapshot\nRebased to/,
+    );
+  }
+  assert.equal(
+    validateRecipe(recipeFor({ ...settings, notationBlock: "" })).notationBlock,
+    "",
+  );
 });
 
 test("new live months follow relative ranges while custom historical windows stay fixed", () => {

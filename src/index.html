@@ -218,17 +218,21 @@
             <label for="credit"
               >Prepared by <span class="optional">optional</span></label
             ><input id="credit" maxlength="80" />
-            <label for="sourceNotation">Source notation</label>
+            <label for="notationBlock">Source notation</label>
             <textarea
-              id="sourceNotation"
-              rows="3"
-              maxlength="300"
+              id="notationBlock"
+              rows="7"
+              maxlength="1500"
               aria-describedby="sourceNotationHint"
             ></textarea>
             <p class="hint" id="sourceNotationHint">
-              Shown beneath the chart and in image exports. Leave blank to use
-              the default IMF citation. Data dates and provenance stay attached.
+              Edit any line, including dates, data origin and calculation notes.
+              Clear the block to hide it. Custom text stays fixed when the chart
+              or data change.
             </p>
+            <button id="resetNotation" type="button">
+              Use automatic notation
+            </button>
             <label for="theme">Chart theme</label
             ><select id="theme">
               <option value="paper">Report · white</option>

@@ -4,7 +4,7 @@ import {
   provenanceOf,
   coverageOf,
 } from "./data-state.js";
-import { recipeFor, validateRecipe, sourceNotationFor } from "./settings.js";
+import { recipeFor, validateRecipe } from "./settings.js";
 import { CATALOGUE } from "./catalogue.js";
 
 export function auditCSV(data, settings, payload, rendered) {
@@ -50,7 +50,7 @@ export function auditCSV(data, settings, payload, rendered) {
         settings.smooth,
         payload.retrievedAt,
         payload.dataset,
-        sourceNotationFor(settings),
+        rendered.notation,
         origin,
         refreshStatus,
         settings.scale,
