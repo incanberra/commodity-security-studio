@@ -1,36 +1,54 @@
 # Validation record
 
-Validated on 8 October 2026 (Australia/Sydney).
+Implementation review: 21 October 2026 (Australia/Sydney).
 
-- IMF metadata and CSV API requests succeeded. The retrieved data contain annual, quarterly and monthly frequencies; monthly is the highest available. All 44 curated series have monthly observations through September 2026.
-- The verified snapshot contains 16,507 finite, unique monthly observations.
-- All 14 Node tests passed: common-base indexing, calendar YoY/MoM, missing-month gaps, unit checks, smoothing, CSV quoting and scale, global monthly filtering, snapshot integrity, all five preset exports, escaped text, log/custom axes, API fallback, endpoint/method checks and restricted-cache live refresh.
-- The local browser fetched live IMF data successfully and reported its retrieval date.
-- An actual browser-generated PNG download was verified as 2400 × 1350 pixels with 299.9994 dpi metadata (PNG's integer pixels-per-metre representation of 300 dpi).
-- Original-price food charts rendered correctly. A mixed-unit energy chart was blocked with an explanatory message.
-- Strategic metal comparisons, 3-month trailing smoothing, dark theme, 4:3 format and browser-local saved chart settings were exercised.
-- CSV download produced 305 chart rows across five selected series. Recipe export and import restored the chart's selection, theme, format and smoothing. The mobile layout had matching document and scroll widths, with no horizontal overflow.
-- Initial hosted testing identified a Sites restriction on Cloudflare's default cache. Public IMF observations now use an isolate-memory cache for up to six hours; forced refresh bypasses it and isolate restarts retrieve fresh data. A regression test simulates the forbidden default cache and verifies successful live retrieval and refresh bypass.
-- Visual review identified and corrected spacing between the horizontal axis and source footer. Dark-theme default line colours were adjusted for contrast. Series order now follows the user's selection consistently in the chart and colour controls.
+## Observed results
 
-The tests validate calculations and rendering behavior, not the accuracy of IMF source observations or benchmark representativeness. Specialist price units needing reconciliation are deliberately exposed as IMF indices. Snapshot fallback is explicitly labelled.
+- 30 unit and regression tests passed.
+- 24 browser tests passed across desktop, tablet and phone viewports.
+- Formatting checks passed.
+- Build and packaged artifact validation passed, including the snapshot endpoint and all 10 browser asset routes.
+- The final local Chrome preview successfully retrieved live IMF observations. Tablet and phone layouts were visually inspected.
 
-## Selectable event markers update
+## Automated coverage
 
-- Expanded to 15 events with primary-source links and monthly reference dates.
-- All 17 tests pass, including individual event filtering, range boundaries, legacy recipe defaults, empty choices and layout in all three export formats.
-- Browser testing verified Select in range, individual removal and a three-event PNG download at 2400 × 1350 pixels. Selected dates and the numbered key appear in the export.
-- Event choices are included in existing saved-chart and recipe settings.
+The unit/regression suite covers:
 
-## Five-event catalogue update
+- Exact calendar YoY/MoM, common-base indexing, unit compatibility and missing-data gaps.
+- Consecutive-month smoothing, BOM/quoted CSV fields, required schema and finite exponent scaling.
+- Bundled snapshot integrity and curated benchmark coverage.
+- API success followed by failure retaining the exact dataset and retrieval timestamp.
+- Rejection of truncated or older history; acceptance of legitimate value revisions and small gaps.
+- Isolate-memory cache, forced refresh and concurrent request coalescing without platform default-cache access.
+- Explicit origin/refresh state, HTTP method handling and bodyless HEAD responses.
+- Follow-latest dates, fixed custom windows and derived range-button state.
+- Legacy recipe/save migration and distinct IDs for same-title charts.
+- Frozen briefing round trips, invalid observation rejection and protection against background replacement.
+- Custom-axis disclosures in SVG and audit CSV.
+- Publication presets, measured text wrapping, event labels/key/line modes and PNG physical-resolution metadata.
+- Descriptive endpoint/peak comparisons with undefined ratios omitted.
 
-- Reduced choices to China joins WTO, Lehman Brothers collapse, COVID-19 pandemic, Russia invades Ukraine and US attacks Iran.
-- The Iran marker is February 2026, the launch of Operation Epic Fury on 28 February, confirmed by CENTCOM’s official release on DVIDS and selected by the user.
-- All 17 checks passed. Tests cover removal of unsupported event IDs from older recipes, event filtering and dated keys in all export formats.
-- Local browser verification showed exactly five choices, five markers for the full date range, and four markers after deselecting US attacks Iran.
+The browser suite exercises desktop (1365 × 1000), tablet (1024 × 900) and phone (390 × 844):
 
-## Direct event labels update
+- Consecutive keyboard commodity selection, event focus and arrow-key editor tabs.
+- Relative date updates and preservation of custom ranges.
+- Invalid-to-valid bounds editing with last-valid preview preservation.
+- Mixed-unit recovery, separate saves, explicit updates and removal undo.
+- Actual PNG/SVG/frozen-briefing downloads; PNG dimensions and physical-resolution metadata are checked from the downloaded bytes.
+- Frozen import/return-to-current-data, settings import, unbroken-title SVG bounds.
+- Page overflow, desktop editor placement, mobile drawer and Escape/focus return.
+- Review screenshots and failure traces.
 
-- Replaced numbered event markers and the lower event key with vertical names directly beside each dashed line. Long names wrap; close labels can switch sides or move down to avoid overlap.
-- All 17 checks passed, including labels within plot bounds, non-overlap and removal of event numbering in each export format.
-- Browser verification and an actual 2400 × 1350 PNG download showed all five event names beside their lines across the full available energy date range.
+GitHub Actions runs formatting, unit/regression tests, build/artifact validation and browser tests.
+
+## Scope and limitations
+
+Browser tests mock IMF responses so they remain deterministic. Worker tests exercise realistic full-history CSV fixtures derived from the verified bundle, alongside explicitly simulated failures and newer months. They do not verify the factual accuracy of IMF observations.
+
+The local browser preview is also checked against the live IMF connection when available. This is not a guarantee of future upstream availability. The hosted release must be published separately through the private Sites workflow.
+
+Coverage validation permits up to 5% loss of known monthly observations and rejects a series endpoint moving backwards. A larger legitimate source revision requires deliberate review.
+
+Frozen briefings preserve data and settings, not an executable copy of an old renderer. The originating app version is recorded; rendering can change with future application versions. Preserve an exported PNG/SVG alongside the bundle for the exact issued appearance.
+
+No automatic price-based supply-security score or causal attribution is produced.

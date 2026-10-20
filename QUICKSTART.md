@@ -1,22 +1,49 @@
-# Using Commodity Security Studio
+# Commodity Security Studio: quick start
 
-Open https://commodity-security-studio.incanberra.chatgpt.site in your browser. The app is private to your Sites account by default.
+Open the studio and begin with a briefing preset, or choose benchmarks in the Series editor.
 
-1. Choose a briefing preset, or search for commodities and tick the ones you need. You can include up to six series.
-2. Leave **Indexed comparison** selected when comparing different types of commodity. Use **Original prices / IMF index** when the selected series have matching units.
-3. Set the dates. Give the chart a title that communicates your point, then add your subtitle, analyst note and practice name.
-4. Open **Design & export settings** to change colours, typography, chart proportions, line weight and image resolution.
-5. Open **Global event markers**, turn on **Show global event markers**, and tick individual events. **Select in range** selects all events inside your current chart dates; **Clear** removes the selection. Events outside the dates are labelled and retained for future ranges. Event names appear directly beside the dashed lines. Your choices are saved in recipes.
-6. Select **Download PNG**, then insert the downloaded image into your report or slides. The default is 2400 × 1350 pixels. The file includes 300 dpi print metadata.
+## Shape the chart
 
-**Repeat work:** Save chart keeps the settings in this browser. Export recipe downloads a small settings file that you can import on another device. Recipes reuse settings with the current data; keep the PNG and CSV if you need a record of a specific release.
+1. Select up to six commodities. Chips above the chart let you remove or reorder them. Search filters the catalogue without hiding your selected chips.
+2. Open Data to choose indexed, original-price or percentage comparisons. Original-price comparisons require matching units.
+3. Leave Follow latest observations enabled for a rolling range. Entering dates manually turns it off. The range buttons show Custom when dates do not match a preset.
+4. Use Design to write the title, subtitle, note and credit, and choose colours, typography or axis bounds.
+5. Enable event markers in Data if useful. Choose vertical names, a compact key or marker lines. Events give context and do not prove causation.
 
-**Check before delivering:** Read the chart's data dates, base month, units and source note. The app attempts an IMF refresh when opened. If the IMF is unavailable, the app displays a warning and uses a dated verified snapshot. The Refresh button makes a new request.
+The editor stays beside the preview on larger screens. On a phone, Edit chart opens the drawer and Show preview closes it. Enlarge preview provides a scrollable larger chart.
 
-**Data audit:** Chart data CSV includes both raw IMF observations and the displayed chart values, units, transformation, base month, smoothing and retrieval date.
+Invalid settings show a field message while retaining the last valid preview. Exports are paused until the settings are corrected.
 
-**Specialist minerals:** Cobalt, lithium, chromium, vanadium and rare earth carbonate use IMF indices because their original price labels require further unit reconciliation. The rare earth carbonate series is one benchmark, not a basket of all rare earth elements.
+## Publish
 
-The Data & methodology tab explains selection judgments, coverage and calculations. Prices measure benchmark price movements; they do not by themselves measure physical supply security.
+In Export, choose the intended publication size:
 
-**Event list:** China joins WTO (December 2001), Lehman Brothers collapse (September 2008), COVID-19 pandemic (March 2020), Russia invades Ukraine (February 2022), and US attacks Iran (February 2026, Operation Epic Fury). Older recipes retain their remaining supported events; removed events are omitted.
+- Report: 160 mm wide, 4:3.
+- Report column: 85 mm wide, portrait.
+- Presentation: 280 mm wide, 16:9.
+- Custom: choose a physical width, image resolution and format.
+
+Place the image at the selected width to preserve 9-point axis labels and 7.5-point source notes. A larger pixel count improves resolution but does not change the chosen physical size.
+
+Download PNG creates a high-resolution image. More exports includes:
+
+- SVG: editable vector lines/text, with the intended physical dimensions.
+- CSV: raw and displayed observations, units, transformations, source and retrieval metadata, axis bounds and clipping state.
+- Settings recipe: lightweight settings that use current observations when reopened.
+- Freeze briefing: settings plus the exact selected-series data and provenance, for reproducing an issued chart.
+
+Custom axis bounds and omitted values are disclosed in the image itself.
+
+## Keep or reopen your work
+
+Save new copy always creates a separate browser-local chart, even when titles match. Open a saved chart, edit it, then choose Update saved chart to replace that specific saved version. Remove offers an undo action.
+
+Use Open settings recipe or frozen briefing in Export to import a downloaded JSON file. A frozen briefing locks its observations and allows only included benchmarks until you choose Return to current IMF data. Refreshing, opening another tab or background requests cannot silently replace frozen data. A new app version may alter typography; the bundle records its originating app version.
+
+Browser saves belong to this device and browser. Download a settings recipe or frozen briefing for portability.
+
+## Read the data status
+
+The status identifies API observations, the bundled snapshot or a frozen briefing, and shows observation and retrieval dates. A failed refresh retains the best available dataset and its original retrieval time. Monthly IMF benchmarks are not real-time prices or country-level import costs.
+
+The descriptive cards compare displayed values. They do not measure supply security or establish price-movement causes. Review the benchmark notes and methodology before issuing a briefing.

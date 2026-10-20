@@ -4,3 +4,8 @@ node_modules/
 artifacts/
 *.log
 qa-results/
+.npm-cache/
+.playwright-cache/
+playwright-report/
+test-results/
+

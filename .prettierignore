@@ -1,0 +1,10 @@
+node_modules
+dist
+src/snapshot.js
+.playwright-cache
+.npm-cache
+playwright-report
+test-results
+artifacts
+qa-results
+

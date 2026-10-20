@@ -23,3 +23,41 @@ assert.equal(
 );
 
 console.log("Artifact is valid ESM and exports default.fetch");
+
+// Exercise the packaged routes, not only the source modules.
+const packaged = workerModule.default;
+const snapshot = await packaged.fetch(
+  new Request("https://artifact.test/api/snapshot"),
+);
+assert.equal(snapshot.status, 200);
+assert.equal((await snapshot.json()).origin, "bundled");
+const queue = ["/index.html"],
+  visited = new Set();
+while (queue.length) {
+  const path = queue.shift();
+  if (visited.has(path)) continue;
+  visited.add(path);
+  const response = await packaged.fetch(
+    new Request("https://artifact.test" + path),
+  );
+  assert.equal(response.status, 200, path + " must be embedded in the Worker");
+  const body = await response.text();
+  assert.ok(body.length, path + " must not be empty");
+  if (path.endsWith(".html")) {
+    for (const match of body.matchAll(
+      /(?:src|href)="(\/(?:[^"]+\.(?:js|css)))"/g,
+    ))
+      queue.push(match[1]);
+  } else if (path.endsWith(".js")) {
+    for (const match of body.matchAll(/from\s+["'](\.[^"']+)["']/g)) {
+      queue.push(new URL(match[1], "https://artifact.test" + path).pathname);
+    }
+  }
+}
+const head = await packaged.fetch(
+  new Request("https://artifact.test/", { method: "HEAD" }),
+);
+assert.equal(await head.text(), "");
+console.log(
+  "Packaged snapshot and " + visited.size + " browser asset routes verified.",
+);
