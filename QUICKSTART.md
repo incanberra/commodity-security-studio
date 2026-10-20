@@ -10,7 +10,7 @@ Open the studio and begin with a briefing preset, or choose benchmarks in the Se
 4. Use Design to write the title, subtitle, note and credit, and choose colours, typography or axis bounds.
 5. Enable event markers in Data if useful. Choose vertical names, a compact key or marker lines. Events give context and do not prove causation.
 
-The editor stays beside the preview on larger screens. On a phone, Edit chart opens the drawer and Show preview closes it. Enlarge preview provides a scrollable larger chart.
+The editor stays beside the preview on larger screens. On a phone, Edit chart opens the drawer and Show preview closes it. The default preview fits the chart's full width and height within the available screen space. Enlarge preview opens a larger chart inside a bounded scrollable area; Fit preview returns to the whole chart. This changes only the preview, not export dimensions.
 
 Invalid settings show a field message while retaining the last valid preview. Exports are paused until the settings are corrected.
 

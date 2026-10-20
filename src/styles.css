@@ -569,10 +569,20 @@ hr {
   display: block;
 }
 .preview-scroll {
+  overflow: hidden;
+}
+.preview-scroll .chart-card {
+  width: min(100%, var(--preview-fit-width, 100%));
+  margin-inline: auto;
+}
+.preview-scroll.enlarged {
+  height: var(--preview-height, 60dvh);
   overflow: auto;
 }
 .preview-scroll.enlarged .chart-card {
-  min-width: 1100px;
+  width: max(100%, 1100px);
+  max-width: none;
+  margin-inline: 0;
 }
 .below-chart {
   display: flex;

@@ -3,6 +3,86 @@ import { readFile } from "node:fs/promises";
 import { SNAPSHOT } from "../../src/snapshot.js";
 import { DEFAULTS } from "../../src/settings.js";
 
+test("fit preview contains the whole chart; enlarge and return work at every screen size", async ({
+  page,
+}) => {
+  const card = page.locator(".chart-card");
+  const scroll = page.locator("#previewScroll");
+  async function expectFitted() {
+    await expect
+      .poll(async () => {
+        const rect = await card.boundingBox();
+        return rect.y + rect.height;
+      })
+      .toBeLessThanOrEqual(page.viewportSize().height - 12);
+    await expect
+      .poll(async () =>
+        scroll.evaluate(
+          (node) =>
+            node.scrollWidth <= node.clientWidth + 1 &&
+            node.scrollHeight <= node.clientHeight + 1,
+        ),
+      )
+      .toBe(true);
+  }
+
+  await expectFitted();
+  const originalWidth = await card.evaluate(
+    (node) => node.getBoundingClientRect().width,
+  );
+  const imageSize = await page
+    .locator("#chart svg")
+    .evaluate((svg) => [svg.getAttribute("width"), svg.getAttribute("height")]);
+  await page
+    .getByRole("button", { name: "Enlarge preview", exact: true })
+    .click();
+  await expect
+    .poll(async () =>
+      card.evaluate((node) => node.getBoundingClientRect().width),
+    )
+    .toBeGreaterThan(originalWidth + 10);
+  await expect
+    .poll(async () =>
+      scroll.evaluate(
+        (node) =>
+          node.scrollHeight > node.clientHeight ||
+          node.scrollWidth > node.clientWidth,
+      ),
+    )
+    .toBe(true);
+  await scroll.evaluate((node) => node.scrollTo(100, 100));
+  await page.getByRole("button", { name: "Fit preview", exact: true }).click();
+  await expectFitted();
+  expect(
+    await scroll.evaluate((node) => [node.scrollLeft, node.scrollTop]),
+  ).toEqual([0, 0]);
+  expect(
+    await page
+      .locator("#chart svg")
+      .evaluate((svg) => [
+        svg.getAttribute("width"),
+        svg.getAttribute("height"),
+      ]),
+  ).toEqual(imageSize);
+
+  await editor(page, "Export");
+  await page.getByLabel("Format", { exact: true }).selectOption("portrait");
+  await preview(page);
+  await expectFitted();
+  for (const size of [
+    { width: 1920, height: 720 },
+    { width: 1082, height: 884 },
+  ]) {
+    await page.setViewportSize(size);
+    await expectFitted();
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+});
+
 async function editor(page, name) {
   if (
     page.viewportSize().width <= 760 &&

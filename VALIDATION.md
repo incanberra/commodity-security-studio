@@ -5,9 +5,9 @@ Implementation review: 21 October 2026 (Australia/Sydney).
 ## Observed results
 
 - 30 unit and regression tests passed.
-- 24 browser tests passed across desktop, tablet and phone viewports.
+- 27 browser tests passed across desktop, tablet and phone viewports.
 - Formatting checks passed.
-- Build and packaged artifact validation passed, including the snapshot endpoint and all 10 browser asset routes.
+- Build and packaged artifact validation passed, including the snapshot endpoint and all 11 browser asset routes.
 - The final local Chrome preview successfully retrieved live IMF observations. Tablet and phone layouts were visually inspected.
 
 ## Automated coverage
@@ -37,6 +37,7 @@ The browser suite exercises desktop (1365 × 1000), tablet (1024 × 900) and pho
 - Actual PNG/SVG/frozen-briefing downloads; PNG dimensions and physical-resolution metadata are checked from the downloaded bytes.
 - Frozen import/return-to-current-data, settings import, unbroken-title SVG bounds.
 - Page overflow, desktop editor placement, mobile drawer and Escape/focus return.
+- Whole-chart viewport fitting, visible enlarge/fit transitions, scroll-position reset, portrait formats and window resizing, including wide/short screens. Export dimensions remain unchanged.
 - Review screenshots and failure traces.
 
 GitHub Actions runs formatting, unit/regression tests, build/artifact validation and browser tests.

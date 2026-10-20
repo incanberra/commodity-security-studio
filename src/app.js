@@ -1,4 +1,5 @@
 import { EVENTS } from "./events.js";
+import { installPreview } from "./preview.js";
 import { CATALOGUE, GROUPS, PRESETS } from "./catalogue.js";
 import { chartData, monthNumber, monthString } from "./data.js";
 import {
@@ -593,6 +594,7 @@ function render() {
     );
     $("chartError").hidden = false;
   }
+  updatePreview();
   setExportState();
 }
 function showStatus() {
@@ -867,15 +869,11 @@ function switchMain(method) {
   $("studioTab").setAttribute("aria-current", method ? "false" : "page");
   $("methodTab").setAttribute("aria-current", method ? "page" : "false");
   window.scrollTo({ top: 0, behavior: "instant" });
+  updatePreview();
 }
 $("studioTab").addEventListener("click", () => switchMain(false));
 $("methodTab").addEventListener("click", () => switchMain(true));
 $("back").addEventListener("click", () => switchMain(false));
-$("zoom").addEventListener("click", () => {
-  const enlarged = $("previewScroll").classList.toggle("enlarged");
-  $("zoom").setAttribute("aria-pressed", String(enlarged));
-  $("zoom").textContent = enlarged ? "Fit preview" : "Enlarge preview";
-});
 
 function renderSaved() {
   const rows = saved.map((record) => {
@@ -1201,6 +1199,10 @@ $("chart").addEventListener("pointerleave", () => {
   $("hover").hidden = true;
 });
 
+const updatePreview = installPreview({
+  container: $("previewScroll"),
+  button: $("zoom"),
+});
 buildCatalogue();
 buildEvents();
 buildColours();
