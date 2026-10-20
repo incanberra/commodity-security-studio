@@ -1,83 +1,1207 @@
-import { EVENTS, DEFAULT_EVENT_IDS, normaliseEventIds } from './events.js';
-import { CATALOGUE, GROUPS, PRESETS } from './catalogue.js';
-import { chartData, monthNumber, monthString } from './data.js';
-import { renderChart, chartPalette, dateLabel, numberLabel } from './chart.js';
-const $=id=>document.getElementById(id);
-const defaults={ids:PRESETS[0].ids,title:PRESETS[0].title,subtitle:'',note:'',credit:'',mode:'index',start:'2021-09',end:'2026-09',base:'',smooth:1,theme:'paper',font:'sans',palette:'security',colours:{},width:2400,aspect:'wide',lineWidth:3,scale:'auto',yMin:'',yMax:'',endLabels:true,events:false,eventIds:DEFAULT_EVENT_IDS,grid:true};
-let settings=structuredClone(defaults),payload=null,current=null,rendered=null,toastTimer,refreshing=false;
-const fields=Object.keys(defaults).filter(k=>!['ids','colours','eventIds'].includes(k));
-let saved=[];try{saved=JSON.parse(localStorage.getItem('css-charts-v1')||'[]');if(!Array.isArray(saved))saved=[];}catch{}
-function notify(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,5000);}
-function storeSaved(){try{localStorage.setItem('css-charts-v1',JSON.stringify(saved));return true;}catch{notify('Browser storage is unavailable. Export a recipe to keep your settings.');return false;}}
-function syncFields(){for(const f of fields){if(typeof defaults[f]==='boolean')$(f).checked=settings[f];else $(f).value=settings[f];}renderSelection();renderSaved();render();}
-function readFields(){for(const f of fields)settings[f]=typeof defaults[f]==='boolean'?$(f).checked:typeof defaults[f]==='number'?Number($(f).value):$(f).value;render();}
-function renderSelection(){
-  const query=$('search').value.trim().toLowerCase();$('catalogue').replaceChildren();
-  GROUPS.forEach((group,i)=>{const items=CATALOGUE.filter(s=>s.group===i&&[s.name,s.reason,s.id].join(' ').toLowerCase().includes(query));if(!items.length)return;const section=document.createElement('section');section.className='group';const heading=document.createElement('h3');heading.textContent=group;section.append(heading);
-    for(const c of items){const label=document.createElement('label');label.className='commodity'+(settings.ids.includes(c.id)?' selected':'');label.title=c.reason;const input=document.createElement('input');input.type='checkbox';input.checked=settings.ids.includes(c.id);input.setAttribute('aria-label',c.name);input.addEventListener('change',()=>{if(input.checked&&settings.ids.length>=6){input.checked=false;notify('Choose up to six series to keep the chart readable.');return;}settings.ids=input.checked?[...settings.ids,c.id]:settings.ids.filter(id=>id!==c.id);renderSelection();render();});const span=document.createElement('span');span.textContent=c.name;const small=document.createElement('small');small.textContent=c.indexOnly?'Monthly · IMF index':'Monthly · '+c.unit;span.append(small);label.append(input,span);section.append(label);} $('catalogue').append(section);
-  });$('count').textContent=settings.ids.length+' / 6';if(!$('catalogue').children.length){const p=document.createElement('p');p.className='hint';p.textContent='No commodities match. Try a name such as copper or a topic such as battery.';$('catalogue').append(p);}
+import { EVENTS } from "./events.js";
+import { CATALOGUE, GROUPS, PRESETS } from "./catalogue.js";
+import { chartData, monthNumber, monthString } from "./data.js";
+import {
+  renderChart,
+  chartPalette,
+  dateLabel,
+  numberLabel,
+  aspectRatio,
+} from "./chart.js";
+import {
+  DEFAULTS,
+  OUTPUT_PRESETS,
+  validateRecipe,
+  migrateSaved,
+  recipeFor,
+} from "./settings.js";
+import {
+  APP_VERSION,
+  latestMonth,
+  latestForSelection,
+  followLatest,
+  activeRange,
+  provenanceOf,
+  provenanceLabel,
+  retainPayload,
+  seriesSummary,
+  validateCoverage,
+} from "./data-state.js";
+import {
+  auditCSV,
+  freezeBriefing,
+  openBriefing,
+  download,
+  pngBlob,
+} from "./export.js";
+
+const $ = (id) => document.getElementById(id);
+let settings = structuredClone(DEFAULTS);
+let payload = null,
+  apiPayload = null,
+  current = null,
+  rendered = null;
+let valid = false,
+  refreshing = false,
+  exporting = false,
+  frame = 0,
+  toastTimer;
+let openedChartId = null,
+  removedChart = null,
+  userEditedDates = false;
+const fieldNames = Object.keys(DEFAULTS).filter((key) => $(key));
+const catalogueNodes = new Map(),
+  eventNodes = new Map(),
+  colourNodes = new Map();
+const tabs = ["series", "data", "appearance", "export"];
+const storageKey = "css-charts-v1";
+let saved = [];
+try {
+  saved = migrateSaved(JSON.parse(localStorage.getItem(storageKey) || "[]"));
+} catch {}
+
+function element(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value !== undefined) node.textContent = value;
+  return node;
 }
-function renderEvents(){
-  $('eventOptions').hidden=!settings.events;$('eventList').replaceChildren();
-  let visible=0,selected=0;
-  const inWindow=e=>e.date>=settings.start&&e.date<=settings.end;
-  for(const event of [...EVENTS].sort((a,b)=>Number(inWindow(b))-Number(inWindow(a))||a.date.localeCompare(b.date))){
-    const inRange=event.date>=settings.start&&event.date<=settings.end,checked=settings.eventIds.includes(event.id);
-    if(checked){selected++;if(inRange)visible++;}
-    const row=document.createElement('div');row.className='event-row'+(inRange?'':' outside');
-    const label=document.createElement('label');label.className='check';
-    const input=document.createElement('input');input.type='checkbox';input.checked=checked;input.setAttribute('aria-label',event.label);
-    input.addEventListener('change',()=>{settings.eventIds=input.checked?[...settings.eventIds,event.id]:settings.eventIds.filter(id=>id!==event.id);render();});
-    const span=document.createElement('span');span.textContent=event.label;const small=document.createElement('small');small.textContent=dateLabel(event.date)+(inRange?'':' · outside chart range');span.append(small);label.append(input,span);
-    const source=document.createElement('a');source.href=event.source;source.target='_blank';source.rel='noopener';source.textContent='Source ↗';source.setAttribute('aria-label',event.label+' source');row.append(label,source);$('eventList').append(row);
+function action(label, handler, focusKey) {
+  const button = element("button", "", label);
+  button.type = "button";
+  button.addEventListener("click", handler);
+  if (focusKey) button.dataset.focus = focusKey;
+  return button;
+}
+function notify(message, undo = false) {
+  $("toastText").textContent = message;
+  $("undo").hidden = !undo;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(
+    () => {
+      $("toast").hidden = true;
+    },
+    undo ? 15000 : 6000,
+  );
+}
+function storeSaved() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(saved));
+    return true;
+  } catch {
+    notify(
+      "Browser storage is unavailable. Download a settings recipe or frozen briefing.",
+    );
+    return false;
   }
-  $('eventCount').textContent=visible+' shown · '+selected+' selected';
 }
-$('eventsInRange').addEventListener('click',()=>{settings.eventIds=EVENTS.filter(e=>e.date>=settings.start&&e.date<=settings.end).map(e=>e.id);render();});
-$('eventsNone').addEventListener('click',()=>{settings.eventIds=[];render();});
-function renderColours(){
-  $('seriesColours').replaceChildren();settings.ids.forEach((id,i)=>{const c=CATALOGUE.find(c=>c.id===id);const label=document.createElement('label');label.className='colour-row';label.textContent=c.name;const input=document.createElement('input');input.type='color';input.value=settings.colours[id]||chartPalette(settings)[i];input.setAttribute('aria-label',c.name+' line colour');input.addEventListener('input',()=>{settings.colours[id]=input.value;render();});label.append(input);$('seriesColours').append(label);});
+function replaceKeepingFocus(container, children) {
+  const active = container.contains(document.activeElement)
+    ? document.activeElement.dataset.focus
+    : null;
+  container.replaceChildren(...children);
+  if (active) {
+    const replacement = [...container.querySelectorAll("[data-focus]")].find(
+      (node) => node.dataset.focus === active,
+    );
+    if (replacement && !replacement.disabled)
+      replacement.focus({ preventScroll: true });
+    else if (replacement)
+      replacement.parentElement
+        .querySelector("button:not(:disabled)")
+        ?.focus({ preventScroll: true });
+    else $("chartHeading").focus({ preventScroll: true });
+  }
 }
-function render(){
-  renderEvents();
-  $('baseField').hidden=settings.mode!=='index';$('bounds').hidden=settings.scale!=='manual';$('modeHint').textContent=settings.mode==='index'?'Compare movements across different price units.':settings.mode==='native'?'Combine series only when their original units match.':settings.mode==='yoy'?'Each month compared with exactly 12 months earlier.':'Each month compared with exactly one month earlier.';
-  const height=Math.round(settings.width*(settings.aspect==='square'?1:settings.aspect==='report'?3/4:9/16));$('sizeBadge').textContent=settings.width+' × '+height+' px';
-  renderColours();$('benchmarkDetails').replaceChildren();
-  for(const id of settings.ids){const c=CATALOGUE.find(s=>s.id===id),s=payload?.series.find(s=>s.id===id),article=document.createElement('article'),strong=document.createElement('strong'),p=document.createElement('p');strong.textContent=c.name+' · '+c.id;p.textContent=c.reason+' '+c.detail+(s?.points.length?' Available '+dateLabel(s.points[0][0])+'–'+dateLabel(s.points.at(-1)[0])+'.':'');article.append(strong,p);$('benchmarkDetails').append(article);}
-  if(!payload)return;
-  try{
-    if(!Number.isFinite(settings.width)||settings.width<1200||settings.width>6000)throw new Error('Choose an export width between 1200 and 6000 pixels.');
-    current=chartData(payload.series,settings);rendered=renderChart(current,settings,payload);$('chart').innerHTML=rendered.svg;$('chart').hidden=false;$('chartError').hidden=true;for(const id of ['export','exportTop','csv'])$(id).disabled=false;
-    $('previewMeta').textContent='Monthly observations · '+(settings.smooth>1?settings.smooth+'-month trailing average':'no smoothing')+(rendered.clipped?' · values outside custom bounds are clipped':'');
+function syncFields() {
+  for (const field of fieldNames) {
+    const input = $(field);
+    if (typeof DEFAULTS[field] === "boolean") input.checked = settings[field];
+    else input.value = settings[field];
+  }
+}
+function scheduleRender() {
+  if (frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    render();
+  });
+}
+function edit() {
+  valid = false;
+  setExportState();
+  document.body.classList.add("editing");
+  scheduleRender();
+}
+
+function buildCatalogue() {
+  GROUPS.forEach((group, index) => {
+    const section = element("section", "group");
+    section.append(element("h3", "", group));
+    for (const commodity of CATALOGUE.filter((item) => item.group === index)) {
+      const label = element("label", "commodity");
+      label.title = commodity.reason;
+      const input = element("input");
+      input.type = "checkbox";
+      input.setAttribute("aria-label", commodity.name);
+      input.addEventListener("change", () => {
+        if (input.checked && settings.ids.length >= 6) {
+          input.checked = false;
+          notify("Choose up to six series to keep the chart readable.");
+          return;
+        }
+        settings.ids = input.checked
+          ? [...settings.ids, commodity.id]
+          : settings.ids.filter((id) => id !== commodity.id);
+        if (payload) settings = followLatest(settings, payload.series);
+        syncFields();
+        edit();
+      });
+      const span = element("span", "", commodity.name);
+      span.append(
+        element(
+          "small",
+          "",
+          commodity.indexOnly
+            ? "Monthly · IMF index"
+            : "Monthly · " + commodity.unit,
+        ),
+      );
+      label.append(input, span);
+      section.append(label);
+      catalogueNodes.set(commodity.id, { label, input, section });
+    }
+    $("catalogue").append(section);
+  });
+}
+function updateCatalogue() {
+  const query = $("search").value.trim().toLowerCase();
+  let matches = 0;
+  for (const commodity of CATALOGUE) {
+    const { label, input } = catalogueNodes.get(commodity.id);
+    input.checked = settings.ids.includes(commodity.id);
+    input.disabled =
+      provenanceOf(payload || {}).origin === "frozen" &&
+      !payload.series.some((series) => series.id === commodity.id);
+    label.classList.toggle("selected", input.checked);
+    label.hidden = ![commodity.name, commodity.reason, commodity.id]
+      .join(" ")
+      .toLowerCase()
+      .includes(query);
+    if (!label.hidden) matches++;
+  }
+  for (const section of $("catalogue").children)
+    section.hidden = ![...section.querySelectorAll(".commodity")].some(
+      (node) => !node.hidden,
+    );
+  $("count").textContent = settings.ids.length + " / 6";
+  $("noMatches").hidden = matches > 0;
+}
+function buildEvents() {
+  for (const event of EVENTS) {
+    const row = element("div", "event-row");
+    const label = element("label", "check"),
+      input = element("input");
+    input.type = "checkbox";
+    input.setAttribute("aria-label", event.label);
+    input.addEventListener("change", () => {
+      settings.eventIds = input.checked
+        ? [...settings.eventIds, event.id]
+        : settings.eventIds.filter((id) => id !== event.id);
+      edit();
+    });
+    const name = element("span", "", event.label),
+      detail = element("small");
+    name.append(detail);
+    label.append(input, name);
+    const source = element("a", "", "Source ↗");
+    source.href = event.source;
+    source.target = "_blank";
+    source.rel = "noopener";
+    source.setAttribute("aria-label", event.label + " source");
+    row.append(label, source);
+    $("eventList").append(row);
+    eventNodes.set(event.id, { row, input, detail });
+  }
+}
+function updateEvents() {
+  $("eventOptions").hidden = !settings.events;
+  let visible = 0;
+  for (const event of EVENTS) {
+    const { row, input, detail } = eventNodes.get(event.id);
+    const inRange = event.date >= settings.start && event.date <= settings.end;
+    input.checked = settings.eventIds.includes(event.id);
+    row.classList.toggle("outside", !inRange);
+    detail.textContent =
+      dateLabel(event.date) + (inRange ? "" : " · outside chart range");
+    if (inRange && input.checked) visible++;
+  }
+  $("eventCount").textContent =
+    visible + " shown · " + settings.eventIds.length + " selected";
+}
+function buildColours() {
+  for (const commodity of CATALOGUE) {
+    const label = element("label", "colour-row", commodity.name),
+      input = element("input");
+    input.type = "color";
+    input.setAttribute("aria-label", commodity.name + " line colour");
+    input.addEventListener("input", () => {
+      settings.colours[commodity.id] = input.value;
+      edit();
+    });
+    label.append(input);
+    $("seriesColours").append(label);
+    colourNodes.set(commodity.id, { label, input });
+  }
+}
+function updateColours() {
+  const palette = chartPalette(settings);
+  for (const [id, { label, input }] of colourNodes) {
+    const index = settings.ids.indexOf(id);
+    label.hidden = index < 0;
+    if (index >= 0 && document.activeElement !== input)
+      input.value = settings.colours[id] || palette[index];
+  }
+}
+function updateChips() {
+  const palette = chartPalette(settings);
+  const chips = settings.ids.map((id, index) => {
+    const commodity = CATALOGUE.find((item) => item.id === id),
+      chip = element("div", "series-chip");
+    const swatch = element("span", "swatch");
+    swatch.style.backgroundColor = settings.colours[id] || palette[index];
+    swatch.setAttribute("aria-hidden", "true");
+    chip.append(swatch, element("span", "", commodity.name));
+    for (const [direction, symbol] of [
+      [-1, "‹"],
+      [1, "›"],
+    ]) {
+      const button = action(
+        symbol,
+        () => {
+          const next = index + direction;
+          [settings.ids[index], settings.ids[next]] = [
+            settings.ids[next],
+            settings.ids[index],
+          ];
+          edit();
+        },
+        id + "-move-" + direction,
+      );
+      button.setAttribute(
+        "aria-label",
+        "Move " + commodity.name + (direction < 0 ? " earlier" : " later"),
+      );
+      button.disabled =
+        index + direction < 0 || index + direction >= settings.ids.length;
+      chip.append(button);
+    }
+    const remove = action(
+      "×",
+      () => {
+        settings.ids = settings.ids.filter((selected) => selected !== id);
+        if (payload) settings = followLatest(settings, payload.series);
+        syncFields();
+        edit();
+      },
+      id + "-remove",
+    );
+    remove.setAttribute("aria-label", "Remove " + commodity.name);
+    chip.append(remove);
+    return chip;
+  });
+  replaceKeepingFocus($("selectedSeries"), chips);
+  $("selectionEmpty").hidden = settings.ids.length > 0;
+}
+function updatePresetState() {
+  const preset = PRESETS.find(
+    (candidate) =>
+      candidate.ids.join("|") === settings.ids.join("|") &&
+      candidate.title === settings.title,
+  );
+  $("presetName").textContent = preset ? preset.name : "Custom selection";
+  [...$("presets").children].forEach((button, i) => {
+    button.setAttribute("aria-pressed", String(PRESETS[i] === preset));
+    button.disabled =
+      provenanceOf(payload || {}).origin === "frozen" &&
+      PRESETS[i].ids.some(
+        (id) => !payload.series.some((series) => series.id === id),
+      );
+  });
+}
+function updateRanges() {
+  if (!payload) return;
+  const active = activeRange(settings, payload.series);
+  for (const button of $("ranges").querySelectorAll("button")) {
+    const chosen = button.dataset.years === active;
+    button.classList.toggle("chosen", chosen);
+    button.setAttribute("aria-pressed", String(chosen));
+  }
+  $("customRange").hidden = active !== "custom";
+  const latest = latestForSelection(payload.series, settings.ids);
+  $("rangeInfo").textContent = latest
+    ? "Chart ends " +
+      (settings.end ? dateLabel(settings.end) : "—") +
+      " · Latest selected observation " +
+      dateLabel(latest)
+    : "Choose a series to see available dates.";
+}
+function fieldError(id, fields, message) {
+  $(id).textContent = message;
+  $(id).hidden = !message;
+  for (const field of fields)
+    $(field).setAttribute("aria-invalid", String(Boolean(message)));
+}
+function validationMessage() {
+  const validMonth = (value) =>
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(value) &&
+    +value.slice(0, 4) >= 1900 &&
+    +value.slice(0, 4) <= 2100;
+  const dateError =
+    !validMonth(settings.start) ||
+    !validMonth(settings.end) ||
+    settings.start > settings.end
+      ? "Choose a valid range between 1900 and 2100; the start must not follow the end."
+      : "";
+  const baseError =
+    settings.mode === "index" &&
+    settings.base &&
+    (!validMonth(settings.base) ||
+      settings.base < settings.start ||
+      settings.base > settings.end)
+      ? "The base month must be within the chart range."
+      : "";
+  const boundsError =
+    settings.scale === "manual" &&
+    (settings.yMin === "" ||
+      settings.yMax === "" ||
+      !Number.isFinite(+settings.yMin) ||
+      !Number.isFinite(+settings.yMax) ||
+      +settings.yMax <= +settings.yMin)
+      ? "Enter both bounds; the maximum must exceed the minimum."
+      : "";
+  const outputError =
+    !Number.isInteger(settings.width) ||
+    settings.width < 1200 ||
+    settings.width > 6000 ||
+    !Number.isFinite(settings.physicalWidthMm) ||
+    settings.physicalWidthMm < 85 ||
+    settings.physicalWidthMm > 320
+      ? "Choose 1200–6000 pixels and a print width of 85–320 mm."
+      : "";
+  fieldError("dateError", ["start", "end"], dateError);
+  fieldError("baseError", ["base"], baseError);
+  fieldError("boundsError", ["yMin", "yMax"], boundsError);
+  fieldError("outputError", ["width", "physicalWidthMm"], outputError);
+  const units = [
+    ...new Set(
+      settings.ids.map((id) => CATALOGUE.find((item) => item.id === id).unit),
+    ),
+  ];
+  const conflict = settings.mode === "native" && units.length > 1;
+  $("unitConflict").hidden = !conflict;
+  $("unitConflictText").textContent =
+    "These selected benchmarks use different units: " +
+    units.join(", ") +
+    ". Use indices to compare their movements.";
+  $("modeHint").textContent =
+    settings.mode === "index"
+      ? "Compare movements across different units."
+      : settings.mode === "native"
+        ? "Original values require matching units."
+        : settings.mode === "yoy"
+          ? "Exactly the same month one year earlier."
+          : "Exactly one calendar month earlier.";
+  if (!conflict && units.length > 1)
+    $("modeHint").textContent +=
+      " Original prices are unavailable for this mixed-unit selection.";
+  return (
+    dateError ||
+    baseError ||
+    boundsError ||
+    outputError ||
+    (conflict ? "Choose indexed comparison or series with matching units." : "")
+  );
+}
+function setExportState() {
+  const disabled = !valid || exporting;
+  for (const id of [
+    "exportTop",
+    "exportMenuButton",
+    "svg",
+    "csv",
+    "recipe",
+    "freeze",
+    "save",
+  ])
+    $(id).disabled = disabled;
+  $("updateSaved").disabled =
+    disabled ||
+    !openedChartId ||
+    !saved.some((record) => record.id === openedChartId);
+  $("exportTop").textContent = exporting ? "Preparing PNG…" : "Download PNG";
+}
+function renderDetails() {
+  const articles = settings.ids.map((id) => {
+    const known = CATALOGUE.find((item) => item.id === id),
+      series = payload?.series.find((item) => item.id === id);
+    const article = element("article");
+    article.append(element("strong", "", known.name + " · " + id));
+    article.append(
+      element(
+        "p",
+        "",
+        known.reason +
+          " " +
+          known.detail +
+          (series?.points.length
+            ? " Available " +
+              dateLabel(series.points[0][0]) +
+              "–" +
+              dateLabel(series.points.at(-1)[0]) +
+              "."
+            : ""),
+      ),
+    );
+    return article;
+  });
+  $("benchmarkDetails").replaceChildren(...articles);
+}
+function renderInsights() {
+  $("insights").hidden = !settings.showInsights;
+  $("insightMethod").hidden = !settings.showInsights;
+  if (!settings.showInsights) return;
+  const cards = current.series.flatMap((series) => {
+    const summary = seriesSummary(series.points);
+    if (!summary) return [];
+    const card = element("article", "insight");
+    card.append(
+      element("strong", "", series.name),
+      element(
+        "span",
+        "value",
+        numberLabel(summary.last.value) +
+          (["yoy", "mom"].includes(settings.mode) ? "%" : ""),
+      ),
+    );
+    card.append(
+      element("small", "", dateLabel(summary.last.date) + " · " + current.unit),
+    );
+    if (["yoy", "mom"].includes(settings.mode)) {
+      card.append(
+        element(
+          "small",
+          "",
+          "Change since first displayed month: " +
+            numberLabel(summary.difference) +
+            " percentage points",
+        ),
+      );
+    } else {
+      card.append(
+        element(
+          "small",
+          "",
+          "Since " +
+            dateLabel(summary.first.date) +
+            ": " +
+            (summary.change === null
+              ? "not defined for a nonpositive start"
+              : numberLabel(summary.change) + "%"),
+        ),
+      );
+      card.append(
+        element(
+          "small",
+          "",
+          "Peak to latest: " +
+            (summary.fromPeak === null
+              ? "not defined"
+              : numberLabel(summary.fromPeak) + "%"),
+        ),
+      );
+    }
+    const missing = series.points.filter((point) => point.raw === null).length;
+    card.append(
+      element(
+        "small",
+        "",
+        missing
+          ? missing + " months without raw observations in range"
+          : "Complete raw monthly coverage in range",
+      ),
+    );
+    return [card];
+  });
+  $("insights").replaceChildren(...cards);
+}
+function render() {
+  updateCatalogue();
+  updateEvents();
+  updateColours();
+  updateChips();
+  updatePresetState();
+  updateRanges();
+  $("baseField").hidden = settings.mode !== "index";
+  $("bounds").hidden = settings.scale !== "manual";
+  const message = validationMessage();
+  const height = Math.round(settings.width * aspectRatio(settings.aspect));
+  $("sizeBadge").textContent =
+    settings.width +
+    " × " +
+    height +
+    " px · " +
+    settings.physicalWidthMm +
+    " mm print width";
+  $("outputInfo").textContent =
+    Math.round(settings.width / (settings.physicalWidthMm / 25.4)) +
+    " dpi at this print width. SVG remains vector.";
+  renderDetails();
+  if (!payload) {
+    setExportState();
+    return;
+  }
+  try {
+    if (message) throw new Error(message);
+    const next = chartData(payload.series, settings);
+    const nextRendered = renderChart(next, settings, payload);
+    current = next;
+    rendered = nextRendered;
+    valid = true;
+    $("chart").innerHTML = rendered.svg;
+    $("hover").hidden = true;
+    $("chartError").hidden = true;
+    $("previewMeta").textContent =
+      "Monthly observations · " +
+      (settings.smooth > 1
+        ? settings.smooth + "-month trailing average"
+        : "no smoothing") +
+      (rendered.clipped ? " · values outside custom bounds are omitted" : "");
     renderInsights();
-  }catch(error){current=null;rendered=null;$('chart').replaceChildren();$('chart').hidden=true;$('chartError').replaceChildren();const strong=document.createElement('strong');strong.textContent='Adjust your chart selection';const p=document.createElement('p');p.textContent=error.message;$('chartError').append(strong,p);$('chartError').hidden=false;$('insights').replaceChildren();for(const id of ['export','exportTop','csv'])$(id).disabled=true;}
+  } catch (error) {
+    valid = false;
+    $("chartError").replaceChildren(
+      element("strong", "", error.message),
+      element(
+        "p",
+        "",
+        rendered
+          ? "Showing your last valid preview. Exports are paused until these settings are corrected."
+          : "Adjust the settings to create your chart.",
+      ),
+    );
+    $("chartError").hidden = false;
+  }
+  setExportState();
 }
-function renderInsights(){
-  $('insights').replaceChildren();for(const s of current.series){const last=s.points.filter(p=>p.value!==null).at(-1);if(!last)continue;const card=document.createElement('article');card.className='insight';const name=document.createElement('strong');name.textContent=s.name;const value=document.createElement('span');value.className='value';value.textContent=numberLabel(last.value)+(settings.mode==='yoy'||settings.mode==='mom'?'%':'');const note=document.createElement('small');note.textContent=dateLabel(last.date)+' · '+current.unit;const coverage=document.createElement('small');const missing=s.points.filter(p=>p.raw===null).length;coverage.textContent=missing?missing+' month'+(missing===1?'':'s')+' without raw observations in range':'Complete raw monthly coverage in range';card.append(name,value,note,coverage);$('insights').append(card);}
+function showStatus() {
+  if (!payload) return;
+  const latest = latestMonth(payload.series),
+    state = provenanceOf(payload);
+  $("dataStatus").textContent =
+    provenanceLabel(payload) +
+    " · latest " +
+    dateLabel(latest, true) +
+    " · " +
+    payload.series.length +
+    " benchmarks · retrieved " +
+    payload.retrievedAt.slice(0, 10) +
+    " UTC";
+  document
+    .querySelector(".data-bar")
+    .classList.toggle(
+      "warning",
+      state.refreshStatus === "failed" || state.origin === "bundled",
+    );
+  $("snapshotInfo").textContent =
+    provenanceLabel(payload) +
+    ". Retrieved " +
+    payload.retrievedAt +
+    ". Latest observation: " +
+    dateLabel(latest, true) +
+    ".";
+  const frozen = state.origin === "frozen";
+  $("frozenBar").hidden = !frozen;
+  $("refresh").disabled = refreshing || frozen;
+  $("followLatest").disabled = frozen;
 }
-function showStatus(){
-  const latest=payload.series.flatMap(s=>s.points.map(p=>p[0])).sort().at(-1);const observed=payload.series.filter(s=>s.points.length).length;const text=payload.fallback?'IMF refresh unavailable · using verified snapshot':payload.snapshot?'Verified IMF snapshot · checking for updates':'IMF API data'+(payload.cached?' · cached':'');
-  $('dataStatus').textContent=text+' · latest '+dateLabel(latest,true)+' · '+observed+' benchmarks · retrieved '+payload.retrievedAt.slice(0,10)+' UTC';document.querySelector('.data-bar').classList.toggle('warning',Boolean(payload.fallback||payload.snapshot));$('snapshotInfo').textContent='Displayed data retrieved '+payload.retrievedAt+'. Latest observation: '+dateLabel(latest,true)+'. '+(payload.fallback||payload.snapshot?'A verified bundled snapshot is currently in use.':'Current data were retrieved from the IMF API.');
+async function fetchPayload(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error("Data request failed.");
+  const data = await response.json();
+  if (
+    !Array.isArray(data.series) ||
+    !data.series.length ||
+    !Number.isFinite(Date.parse(data.retrievedAt))
+  ) {
+    throw new Error("The data response is invalid.");
+  }
+  validateCoverage(data.series, data.series);
+  return data;
 }
-async function refresh(force=false){if(refreshing)return;refreshing=true;$('refresh').disabled=true;$('refresh').textContent='↻ Connecting to IMF…';try{const response=await fetch('/api/data'+(force?'?refresh=1':''));if(!response.ok)throw new Error('Data request failed');const next=await response.json();if(!next.series?.length)throw new Error('No IMF observations returned');payload=next;showStatus();render();if(force)notify(next.fallback?'IMF could not be reached. The dated snapshot remains available.':'IMF data refreshed. Review the observation and retrieval dates.');}catch{if(payload){payload.fallback=true;showStatus();render();if(force)notify('The connection failed. Existing verified data remain available.');}else{$('dataStatus').textContent='Data could not be loaded. Use Refresh IMF data to try again.';}}finally{refreshing=false;$('refresh').disabled=false;$('refresh').textContent='↻ Refresh IMF data';}}
-async function init(){syncFields();try{const response=await fetch('/api/snapshot');if(!response.ok)throw new Error('Snapshot unavailable');payload=await response.json();const latest=payload.series.flatMap(s=>s.points.map(p=>p[0])).sort().at(-1);settings.end=latest;settings.start=monthString(monthNumber(latest)-60);syncFields();showStatus();}catch{}await refresh();}
-for(const preset of PRESETS){const b=document.createElement('button');b.textContent=preset.name;b.addEventListener('click',()=>{settings.ids=[...preset.ids];settings.title=preset.title;settings.mode='index';settings.base='';settings.colours={};settings.scale='auto';syncFields();});$('presets').append(b);}
-for(const f of fields)$(f).addEventListener('input',()=>{if(f==='palette')settings.colours={};readFields();});
-$('search').addEventListener('input',renderSelection);$('clear').addEventListener('click',()=>{settings.ids=[];renderSelection();render();});$('refresh').addEventListener('click',()=>refresh(true));
-for(const b of document.querySelectorAll('#ranges button'))b.addEventListener('click',()=>{if(!payload)return;const latest=payload.series.filter(s=>settings.ids.includes(s.id)).flatMap(s=>s.points.map(p=>p[0])).sort().at(-1)||settings.end;settings.end=latest;settings.start=Number(b.dataset.years)?monthString(monthNumber(latest)-Number(b.dataset.years)*12):payload.series.filter(s=>settings.ids.includes(s.id)).flatMap(s=>s.points.map(p=>p[0])).sort()[0]||'1980-01';settings.base='';document.querySelectorAll('#ranges button').forEach(x=>x.classList.toggle('chosen',x===b));syncFields();});
-function switchTab(method){$('studio').hidden=method;$('methodology').hidden=!method;$('studioTab').classList.toggle('active',!method);$('methodTab').classList.toggle('active',method);window.scrollTo({top:0,behavior:'smooth'});}
-$('studioTab').addEventListener('click',()=>switchTab(false));$('methodTab').addEventListener('click',()=>switchTab(true));$('back').addEventListener('click',()=>switchTab(false));
-function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
-const fileName=()=>String(settings.title||'commodity-chart').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,90)+'-'+settings.end;
-async function exportPNG(){if(!rendered)return;const chart=rendered.svg,opts=structuredClone(settings);for(const id of ['export','exportTop'])$(id).disabled=true;try{const url=URL.createObjectURL(new Blob([chart],{type:'image/svg+xml;charset=utf-8'}));const img=new Image();try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Chart image could not be rendered'));img.src=url;});const canvas=document.createElement('canvas');canvas.width=opts.width;canvas.height=Math.round(opts.width*(opts.aspect==='square'?1:opts.aspect==='report'?3/4:9/16));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('PNG export failed');download(await withDPI(blob),fileName()+'.png');notify('PNG downloaded · '+canvas.width+' × '+canvas.height+' pixels · 300 dpi metadata.');}finally{URL.revokeObjectURL(url);}}catch(error){notify(error.message);}finally{render();}}
-async function withDPI(blob){const bytes=new Uint8Array(await blob.arrayBuffer());const chunk=new Uint8Array(21),view=new DataView(chunk.buffer);view.setUint32(0,9);chunk.set([112,72,89,115],4);view.setUint32(8,11811);view.setUint32(12,11811);chunk[16]=1;let crc=0xffffffff;for(const b of chunk.slice(4,17)){crc^=b;for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}view.setUint32(17,(crc^0xffffffff)>>>0);return new Blob([bytes.slice(0,33),chunk,bytes.slice(33)],{type:'image/png'});}
-$('export').addEventListener('click',exportPNG);$('exportTop').addEventListener('click',exportPNG);
-$('csv').addEventListener('click',()=>{if(!current)return;const quote=x=>'"'+String(x??'').replaceAll('"','""')+'"';const rows=[['series_code','commodity','month','raw_value','raw_unit','displayed_value','displayed_unit','comparison','base_month','trailing_average_months','retrieved_at_utc','source','data_status']];for(const s of current.series)for(const p of s.points)rows.push([s.id,s.name,p.date,p.raw,s.unit,p.value,current.unit,settings.mode,settings.mode==='index'?current.base:'',settings.smooth,payload.retrievedAt,'IMF.RES:PCPS(9.0.0)',payload.fallback||payload.snapshot?'verified_snapshot':'IMF_API']);download(new Blob(['\uFEFF'+rows.map(r=>r.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),fileName()+'.csv');notify('CSV downloaded with raw observations, chart values and provenance.');});
-function validateRecipe(input){if(input?.version!==1||!input.settings||typeof input.settings!=='object')throw new Error('This is not a supported chart recipe.');const s={...structuredClone(defaults),...input.settings};s.eventIds=normaliseEventIds(s.eventIds);s.ids=[...new Set((Array.isArray(s.ids)?s.ids:[]).filter(id=>CATALOGUE.some(c=>c.id===id)))].slice(0,6);for(const f of ['title','subtitle','note','credit','start','end','base','yMin','yMax'])s[f]=String(s[f]??'').slice(0,f==='note'?260:f==='title'?140:f==='subtitle'?180:f==='credit'?80:20);for(const [k,allowed]of Object.entries({mode:['native','index','yoy','mom'],theme:['paper','warm','dark'],font:['sans','serif'],palette:['security','accessible','mono'],aspect:['wide','report','square'],scale:['auto','zero','log','manual']}))if(!allowed.includes(s[k]))s[k]=defaults[k];s.smooth=[1,3,12].includes(Number(s.smooth))?Number(s.smooth):1;s.width=Math.min(6000,Math.max(1200,Number(s.width)||2400));s.lineWidth=[2,3,4.5].includes(Number(s.lineWidth))?Number(s.lineWidth):3;s.colours=Object.fromEntries(Object.entries(s.colours||{}).filter(([id,v])=>CATALOGUE.some(c=>c.id===id)&&/^#[0-9a-f]{6}$/i.test(v)));for(const f of ['events','endLabels','grid'])s[f]=Boolean(s[f]);return s;}
-function renderSaved(){$('savedCharts').replaceChildren();saved.slice(0,20).forEach((s,i)=>{const row=document.createElement('div');row.className='saved-item';const name=document.createElement('span');name.textContent=s.settings?.title||'Saved chart';const load=document.createElement('button');load.textContent='Open';load.addEventListener('click',()=>{try{settings=validateRecipe(s);syncFields();notify('Saved settings loaded. Current IMF observations are used.');}catch(e){notify(e.message);}});const remove=document.createElement('button');remove.textContent='Remove';remove.addEventListener('click',()=>{saved.splice(i,1);storeSaved();renderSaved();});row.append(name,load,remove);$('savedCharts').append(row);});}
-$('save').addEventListener('click',()=>{const record={version:1,settings:structuredClone(settings)};saved=[record,...saved.filter(s=>s.settings?.title!==settings.title)].slice(0,20);if(storeSaved())notify('Chart settings saved in this browser.');renderSaved();});
-$('recipe').addEventListener('click',()=>{download(new Blob([JSON.stringify({version:1,app:'Commodity Security Studio',settings},null,2)],{type:'application/json'}),fileName()+'.json');notify('Chart recipe downloaded. Import it to reuse these settings.');});
-$('importRecipe').addEventListener('change',async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>100000)throw new Error('The recipe file is too large.');settings=validateRecipe(JSON.parse(await file.text()));syncFields();notify('Chart recipe loaded. Current IMF observations are used.');}catch(error){notify(error.message);}finally{e.target.value='';}});
-$('reset').addEventListener('click',()=>{const latest=payload?.series.flatMap(s=>s.points.map(p=>p[0])).sort().at(-1)||defaults.end;settings=structuredClone(defaults);settings.end=latest;settings.start=monthString(monthNumber(latest)-60);$('search').value='';syncFields();});
-$('chart').addEventListener('pointermove',e=>{if(!rendered||!current)return;const rect=$('chart').getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*rendered.plot.W;const m=Math.round(current.start+(x-rendered.plot.left)/(rendered.plot.right-rendered.plot.left)*(current.end-current.start));if(m<current.start||m>current.end){$('hover').hidden=true;return;}const date=monthString(m);$('hover').replaceChildren();const title=document.createElement('strong');title.textContent=dateLabel(date);$('hover').append(title);for(const s of current.series){const p=s.points.find(p=>p.date===date),line=document.createElement('div');line.textContent=s.name+': '+(p?.value===null||p?.value===undefined?'No observation':numberLabel(p.value));$('hover').append(line);}$('hover').hidden=false;});$('chart').addEventListener('pointerleave',()=>{$('hover').hidden=true;});
+async function refresh(force = false) {
+  if (refreshing || provenanceOf(payload || {}).origin === "frozen") return;
+  refreshing = true;
+  $("refresh").disabled = true;
+  $("refresh").textContent = "Connecting to IMF…";
+  try {
+    const incoming = await fetchPayload(
+      "/api/data" + (force ? "?refresh=1" : ""),
+    );
+    apiPayload = retainPayload(apiPayload, incoming);
+    // A frozen briefing may have been opened while this request was in flight.
+    if (provenanceOf(payload || {}).origin !== "frozen") {
+      payload = retainPayload(payload, apiPayload);
+      settings = followLatest(settings, payload.series);
+      syncFields();
+      showStatus();
+      render();
+      if (force)
+        notify(
+          provenanceOf(payload).refreshStatus === "failed"
+            ? "Refresh failed. Previous observations and their retrieval date are retained."
+            : "IMF observations refreshed.",
+        );
+    }
+  } catch {
+    if (apiPayload) apiPayload = { ...apiPayload, refreshStatus: "failed" };
+    if (payload && provenanceOf(payload).origin !== "frozen") {
+      payload = { ...payload, refreshStatus: "failed" };
+      showStatus();
+      render();
+    } else if (!payload)
+      $("dataStatus").textContent =
+        "Data could not be loaded. Use Refresh IMF data to retry.";
+    if (force)
+      notify("The connection failed. Available observations were retained.");
+  } finally {
+    refreshing = false;
+    $("refresh").textContent = "Refresh IMF data";
+    showStatus();
+  }
+}
+async function init() {
+  syncFields();
+  renderSaved();
+  render();
+  try {
+    const snapshot = await fetchPayload("/api/snapshot");
+    apiPayload = snapshot;
+    if (!payload) {
+      payload = snapshot;
+      if (!userEditedDates) settings = followLatest(settings, payload.series);
+      syncFields();
+      showStatus();
+      render();
+    }
+  } catch {
+    /* The live request can still recover. */
+  }
+  await refresh();
+}
+
+function switchEditor(name, focus = false) {
+  for (const tab of tabs) {
+    const selected = tab === name;
+    $(tab + "Pane").hidden = !selected;
+    $(tab + "Tab").setAttribute("aria-selected", String(selected));
+    $(tab + "Tab").tabIndex = selected ? 0 : -1;
+  }
+  if (focus) $(name + "Tab").focus();
+}
+tabs.forEach((tab, index) => {
+  $(tab + "Tab").addEventListener("click", () => switchEditor(tab));
+  $(tab + "Tab").addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? tabs.length - 1
+          : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) %
+            tabs.length;
+    switchEditor(tabs[next], true);
+  });
+});
+function closeEditor() {
+  document.body.classList.remove("editor-open");
+  $("editor").removeAttribute("role");
+  $("editor").removeAttribute("aria-modal");
+  $("openEditor").focus();
+}
+$("openEditor").addEventListener("click", () => {
+  document.body.classList.add("editor-open");
+  $("editor").setAttribute("role", "dialog");
+  $("editor").setAttribute("aria-modal", "true");
+  $("closeEditor").focus();
+});
+$("closeEditor").addEventListener("click", closeEditor);
+$("editor").addEventListener("keydown", (event) => {
+  if (!document.body.classList.contains("editor-open")) return;
+  if (event.key === "Escape") {
+    closeEditor();
+    return;
+  }
+  if (event.key !== "Tab") return;
+  const focusable = [
+    ...$("editor").querySelectorAll(
+      "button, input, select, textarea, summary, a[href]",
+    ),
+  ].filter(
+    (node) =>
+      !node.disabled && node.tabIndex >= 0 && node.getClientRects().length,
+  );
+  const first = focusable[0],
+    last = focusable.at(-1);
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+});
+const mobileMedia = matchMedia("(max-width: 760px)");
+mobileMedia.addEventListener("change", () => {
+  document.body.classList.remove("editor-open");
+  $("editor").removeAttribute("role");
+  $("editor").removeAttribute("aria-modal");
+});
+
+for (const field of fieldNames) {
+  $(field).addEventListener("input", () => {
+    settings[field] =
+      typeof DEFAULTS[field] === "boolean"
+        ? $(field).checked
+        : typeof DEFAULTS[field] === "number"
+          ? $(field).value === ""
+            ? NaN
+            : Number($(field).value)
+          : $(field).value;
+    if (["start", "end"].includes(field)) {
+      settings.followLatest = false;
+      settings.rangeYears = -1;
+      userEditedDates = true;
+    }
+    if (field === "followLatest" && payload)
+      settings = followLatest(settings, payload.series);
+    if (field === "outputPreset" && OUTPUT_PRESETS[settings.outputPreset])
+      Object.assign(settings, OUTPUT_PRESETS[settings.outputPreset]);
+    if (["width", "physicalWidthMm", "aspect"].includes(field))
+      settings.outputPreset = "custom";
+    if (field === "palette") settings.colours = {};
+    // Leave partially entered fields alone; other controls can safely be synchronised.
+    for (const name of fieldNames.filter((name) => name !== field)) {
+      if (typeof DEFAULTS[name] === "boolean") $(name).checked = settings[name];
+      else $(name).value = settings[name];
+    }
+    edit();
+  });
+}
+$("search").addEventListener("input", updateCatalogue);
+$("clear").addEventListener("click", () => {
+  settings.ids = [];
+  edit();
+});
+$("useIndex").addEventListener("click", () => {
+  settings.mode = "index";
+  settings.base = "";
+  syncFields();
+  edit();
+});
+$("eventsInRange").addEventListener("click", () => {
+  settings.eventIds = EVENTS.filter(
+    (event) => event.date >= settings.start && event.date <= settings.end,
+  ).map((event) => event.id);
+  edit();
+});
+$("eventsNone").addEventListener("click", () => {
+  settings.eventIds = [];
+  edit();
+});
+$("refresh").addEventListener("click", () => refresh(true));
+for (const preset of PRESETS) {
+  const button = action(preset.name, () => {
+    settings.ids = [...preset.ids];
+    settings.title = preset.title;
+    settings.mode = "index";
+    settings.base = "";
+    settings.colours = {};
+    settings.scale = "auto";
+    if (payload) settings = followLatest(settings, payload.series);
+    syncFields();
+    edit();
+  });
+  button.setAttribute("aria-pressed", "false");
+  $("presets").append(button);
+}
+for (const button of $("ranges").querySelectorAll("button")) {
+  button.addEventListener("click", () => {
+    if (!payload) return;
+    settings.rangeYears = Number(button.dataset.years);
+    const selected = payload.series.filter((series) =>
+      settings.ids.includes(series.id),
+    );
+    const end = latestForSelection(payload.series, settings.ids);
+    if (!end) return;
+    settings.end = end;
+    settings.start = settings.rangeYears
+      ? monthString(monthNumber(end) - settings.rangeYears * 12)
+      : selected
+          .map((series) => series.points[0]?.[0])
+          .filter(Boolean)
+          .sort()[0];
+    settings.base = "";
+    userEditedDates = true;
+    syncFields();
+    edit();
+  });
+}
+function switchMain(method) {
+  $("studio").hidden = method;
+  $("methodology").hidden = !method;
+  $("studioTab").classList.toggle("active", !method);
+  $("methodTab").classList.toggle("active", method);
+  $("studioTab").setAttribute("aria-current", method ? "false" : "page");
+  $("methodTab").setAttribute("aria-current", method ? "page" : "false");
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+$("studioTab").addEventListener("click", () => switchMain(false));
+$("methodTab").addEventListener("click", () => switchMain(true));
+$("back").addEventListener("click", () => switchMain(false));
+$("zoom").addEventListener("click", () => {
+  const enlarged = $("previewScroll").classList.toggle("enlarged");
+  $("zoom").setAttribute("aria-pressed", String(enlarged));
+  $("zoom").textContent = enlarged ? "Fit preview" : "Enlarge preview";
+});
+
+function renderSaved() {
+  const rows = saved.map((record) => {
+    const row = element("div", "saved-item");
+    row.append(element("span", "", record.settings.title || "Untitled chart"));
+    row.append(
+      action(
+        "Open",
+        async () => {
+          if (provenanceOf(payload || {}).origin === "frozen") {
+            payload = apiPayload;
+            showStatus();
+          }
+          settings = validateRecipe(record);
+          openedChartId = record.id;
+          userEditedDates = true;
+          if (payload) settings = followLatest(settings, payload.series);
+          syncFields();
+          render();
+          renderSaved();
+          if (!payload) await refresh();
+          notify("Saved settings loaded using current observations.");
+        },
+        record.id + "-open",
+      ),
+    );
+    row.append(
+      action(
+        "Remove",
+        () => {
+          const previous = saved;
+          saved = saved.filter((item) => item.id !== record.id);
+          if (!storeSaved()) {
+            saved = previous;
+            return;
+          }
+          removedChart = {
+            record,
+            index: previous.findIndex((item) => item.id === record.id),
+          };
+          renderSaved();
+          setExportState();
+          notify("Saved chart removed.", true);
+        },
+        record.id + "-remove",
+      ),
+    );
+    return row;
+  });
+  replaceKeepingFocus($("savedCharts"), rows);
+  $("savedInfo").textContent =
+    openedChartId && saved.some((record) => record.id === openedChartId)
+      ? "An existing chart is open. Update it explicitly or save a new copy."
+      : saved.length + " saved charts in this browser.";
+  setExportState();
+}
+$("save").addEventListener("click", () => {
+  if (!valid) return;
+  if (saved.length >= 20) {
+    notify(
+      "You have 20 saved charts. Remove one or download a settings recipe.",
+    );
+    return;
+  }
+  const record = {
+    id: crypto.randomUUID(),
+    ...recipeFor(settings),
+    updatedAt: new Date().toISOString(),
+  };
+  const previous = saved;
+  saved = [record, ...saved];
+  if (!storeSaved()) {
+    saved = previous;
+    return;
+  }
+  openedChartId = record.id;
+  renderSaved();
+  notify("A new chart copy was saved.");
+});
+$("updateSaved").addEventListener("click", () => {
+  if (!valid || !openedChartId) return;
+  const previous = saved;
+  saved = saved.map((record) =>
+    record.id === openedChartId
+      ? {
+          id: record.id,
+          ...recipeFor(settings),
+          updatedAt: new Date().toISOString(),
+        }
+      : record,
+  );
+  if (!storeSaved()) {
+    saved = previous;
+    return;
+  }
+  renderSaved();
+  notify("The open saved chart was updated.");
+});
+$("undo").addEventListener("click", () => {
+  if (!removedChart) return;
+  if (saved.length >= 20) {
+    notify("Remove another saved chart before restoring this one.", true);
+    return;
+  }
+  const previous = [...saved];
+  saved.splice(removedChart.index, 0, removedChart.record);
+  if (!storeSaved()) {
+    saved = previous;
+    return;
+  }
+  removedChart = null;
+  renderSaved();
+  notify("Saved chart restored.");
+});
+$("reset").addEventListener("click", () => {
+  settings = structuredClone(DEFAULTS);
+  openedChartId = null;
+  userEditedDates = false;
+  if (provenanceOf(payload || {}).origin === "frozen") {
+    settings.ids = payload.series.map((series) => series.id).slice(0, 6);
+    settings.title = "Commodity prices";
+  }
+  if (payload) settings = followLatest(settings, payload.series);
+  if (provenanceOf(payload || {}).origin === "frozen")
+    settings.followLatest = false;
+  $("search").value = "";
+  syncFields();
+  render();
+  renderSaved();
+  notify("Chart settings reset.");
+});
+
+function fileName() {
+  return (
+    (String(settings.title || "commodity-chart")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .slice(0, 90) || "commodity-chart") +
+    "-" +
+    settings.end
+  );
+}
+function closeExportMenu() {
+  $("exportMenu").hidden = true;
+  $("exportMenuButton").setAttribute("aria-expanded", "false");
+}
+$("exportMenuButton").addEventListener("click", () => {
+  const open = $("exportMenu").hidden;
+  $("exportMenu").hidden = !open;
+  $("exportMenuButton").setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".export-control")) closeExportMenu();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("exportMenu").hidden) {
+    closeExportMenu();
+    $("exportMenuButton").focus();
+  }
+});
+$("exportTop").addEventListener("click", async () => {
+  if (!valid || exporting) return;
+  const snapshot = {
+    chart: rendered,
+    settings: structuredClone(settings),
+    name: fileName(),
+  };
+  exporting = true;
+  setExportState();
+  try {
+    const blob = await pngBlob(
+      snapshot.chart.svg,
+      snapshot.chart.width,
+      snapshot.chart.height,
+      snapshot.settings.physicalWidthMm,
+    );
+    download(blob, snapshot.name + ".png");
+    notify(
+      "PNG downloaded · " +
+        snapshot.chart.width +
+        " × " +
+        snapshot.chart.height +
+        " px · " +
+        snapshot.settings.physicalWidthMm +
+        " mm print width.",
+    );
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    exporting = false;
+    setExportState();
+  }
+});
+for (const [id, extension, mime, content] of [
+  ["svg", "svg", "image/svg+xml;charset=utf-8", () => rendered.svg],
+  [
+    "csv",
+    "csv",
+    "text/csv;charset=utf-8",
+    () => auditCSV(current, settings, payload, rendered),
+  ],
+  [
+    "recipe",
+    "settings.json",
+    "application/json",
+    () => JSON.stringify(recipeFor(settings), null, 2),
+  ],
+  [
+    "freeze",
+    "briefing.json",
+    "application/json",
+    () => JSON.stringify(freezeBriefing(settings, payload), null, 2),
+  ],
+]) {
+  $(id).addEventListener("click", () => {
+    if (!valid) return;
+    let value = content();
+    if (id === "svg")
+      value = value.replace(
+        /width="\d+" height="\d+"/,
+        'width="' +
+          settings.physicalWidthMm +
+          'mm" height="' +
+          settings.physicalWidthMm * aspectRatio(settings.aspect) +
+          'mm"',
+      );
+    download(new Blob([value], { type: mime }), fileName() + "." + extension);
+    closeExportMenu();
+    notify(
+      id === "freeze"
+        ? "Frozen briefing downloaded with exact observations, settings and provenance."
+        : "Export downloaded.",
+    );
+  });
+}
+$("importRecipe").addEventListener("change", async (event) => {
+  try {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (file.size > 5000000)
+      throw new Error("Choose a recipe or briefing smaller than 5 MB.");
+    const input = JSON.parse(await file.text());
+    if (input.kind === "commodity-security-briefing") {
+      const briefing = openBriefing(input);
+      settings = briefing.settings;
+      payload = briefing.payload;
+      $("frozenInfo").textContent =
+        "Created with version " +
+        briefing.appVersion +
+        ". Data stay fixed until you choose current IMF observations.";
+    } else {
+      settings = validateRecipe(input);
+      if (provenanceOf(payload || {}).origin === "frozen") payload = apiPayload;
+      if (payload) settings = followLatest(settings, payload.series);
+    }
+    openedChartId = null;
+    userEditedDates = true;
+    syncFields();
+    showStatus();
+    render();
+    renderSaved();
+    if (!payload) await refresh();
+    notify(
+      input.kind === "commodity-security-briefing"
+        ? "Frozen briefing opened. Observations are locked."
+        : "Settings recipe loaded using current observations.",
+    );
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    event.target.value = "";
+  }
+});
+$("useCurrent").addEventListener("click", async () => {
+  payload = apiPayload;
+  if (payload) {
+    showStatus();
+    render();
+  } else {
+    $("frozenBar").hidden = true;
+    $("refresh").disabled = false;
+  }
+  await refresh(true);
+});
+
+$("chart").addEventListener("pointermove", (event) => {
+  if (!rendered || !current || !valid) return;
+  const rect = $("chart").getBoundingClientRect();
+  const x = ((event.clientX - rect.left) / rect.width) * rendered.plot.W;
+  const y = ((event.clientY - rect.top) / rect.height) * rendered.plot.H;
+  if (
+    x < rendered.plot.left ||
+    x > rendered.plot.right ||
+    y < rendered.plot.top ||
+    y > rendered.plot.bottom
+  ) {
+    $("hover").hidden = true;
+    return;
+  }
+  const month = Math.round(
+    current.start +
+      ((x - rendered.plot.left) / (rendered.plot.right - rendered.plot.left)) *
+        (current.end - current.start),
+  );
+  const date = monthString(month),
+    lines = [element("strong", "", dateLabel(date))];
+  for (const series of current.series) {
+    const point = series.points.find((item) => item.date === date);
+    lines.push(
+      element(
+        "div",
+        "",
+        series.name +
+          ": " +
+          (point?.value == null ? "No observation" : numberLabel(point.value)),
+      ),
+    );
+  }
+  $("hover").replaceChildren(...lines);
+  $("hover").hidden = false;
+});
+$("chart").addEventListener("pointerleave", () => {
+  $("hover").hidden = true;
+});
+
+buildCatalogue();
+buildEvents();
+buildColours();
 init();

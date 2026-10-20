@@ -1,15 +1,604 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Create professional commodity price charts for economic security analysis, using monthly IMF data."><meta name="theme-color" content="#133f43"><title>Commodity Security Studio</title><link rel="stylesheet" href="/styles.css"></head>
-<body>
-<header><div class="brand"><span class="mark" aria-hidden="true">▥</span><div><strong>Commodity Security Studio</strong><span>Economic security · IMF data</span></div></div><nav aria-label="Main"><button id="studioTab" class="nav active">Chart studio</button><button id="methodTab" class="nav">Data & methodology</button></nav><span class="private-label">YOUR ANALYTICAL WORKSPACE</span></header>
-<main id="studio">
-<div class="intro"><div><span class="eyebrow">FROM EVIDENCE TO BRIEFING</span><h1>Commodity insight. Ready to publish.</h1><p>Select your commodities, shape the story, and export a chart made for professional readers.</p></div><button id="exportTop" class="primary">↓ Download PNG</button></div>
-<div class="data-bar"><span class="dot"></span><span id="dataStatus" role="status">Loading verified IMF observations…</span><button id="refresh">↻ Refresh IMF data</button></div>
-<div class="preset-bar"><span>Start with a briefing</span><div id="presets"></div></div>
-<div class="workspace">
-<aside class="selection panel"><div class="panel-heading"><h2>1. Choose commodities</h2><span id="count" class="badge">0 / 6</span></div><label class="sr-only" for="search">Search commodities</label><input id="search" type="search" placeholder="Search commodities…"><div class="selection-actions"><span>Up to six series per chart</span><button id="clear">Clear</button></div><div id="catalogue"></div></aside>
-<section class="preview-column"><div class="preview-toolbar"><div><h2>Chart preview</h2><span id="previewMeta">Monthly observations · no interpolation</span></div><span class="badge" id="sizeBadge">2400 × 1350 px</span></div><div class="chart-card"><div id="chart" aria-label="Commodity chart preview"></div><div id="chartError" role="alert" hidden></div><div id="hover" class="hover" hidden></div></div><div class="below-chart"><span>Preview and export use the same chart design.</span><button id="csv">↓ Chart data CSV</button></div><div id="insights" class="insights"></div><details class="panel source-details"><summary>Selected benchmarks & source details</summary><div id="benchmarkDetails"></div><p><a href="https://data.imf.org/en/Data-Explorer?datasetUrn=IMF.RES:PCPS(9.0.0)" target="_blank" rel="noopener">Open IMF Data Explorer ↗</a> · Dataset IMF.RES:PCPS(9.0.0)</p></details><div class="save-bar panel"><div><strong>Keep this chart for next time</strong><p>Save settings in this browser, or download a portable recipe.</p></div><div><button id="save">Save chart</button><button id="recipe">Export recipe</button><label class="button" for="importRecipe">Import recipe</label><input class="sr-only" type="file" id="importRecipe" accept="application/json,.json"></div><div id="savedCharts"></div></div></section>
-<aside class="settings panel"><h2>2. Shape your chart</h2><label for="mode">Comparison</label><select id="mode"><option value="index">Indexed comparison · base = 100</option><option value="native">Original prices / IMF index</option><option value="yoy">Year-on-year change · %</option><option value="mom">Month-on-month change · %</option></select><p class="hint" id="modeHint">Compare movements across different price units.</p><div class="quick-ranges" id="ranges"><button data-years="3">3Y</button><button data-years="5" class="chosen">5Y</button><button data-years="10">10Y</button><button data-years="0">All</button></div><div class="field-pair"><div><label for="start">From</label><input type="month" id="start"></div><div><label for="end">To</label><input type="month" id="end"></div></div><div id="baseField"><label for="base">Base month <span class="optional">optional</span></label><input type="month" id="base"><p class="hint">Blank uses the first month shared by every series.</p></div><label for="smooth">Smoothing</label><select id="smooth"><option value="1">None · monthly observations</option><option value="3">3-month trailing average</option><option value="12">12-month trailing average</option></select><hr><label for="title">Chart title</label><textarea id="title" rows="2" maxlength="140"></textarea><label for="subtitle">Subtitle <span class="optional">optional</span></label><input id="subtitle" maxlength="180" placeholder="The context your reader needs"><label for="note">Analyst note <span class="optional">optional</span></label><textarea id="note" rows="2" maxlength="260" placeholder="Add your interpretation or caveat"></textarea><label for="credit">Prepared by <span class="optional">optional</span></label><input id="credit" maxlength="80" placeholder="Your name or consulting practice"><details><summary>Design & export settings</summary><label for="theme">Chart theme</label><select id="theme"><option value="paper">Report · white</option><option value="warm">Editorial · warm paper</option><option value="dark">Presentation · dark navy</option></select><label for="font">Typography</label><select id="font"><option value="sans">Clean sans serif</option><option value="serif">Editorial serif title</option></select><label for="palette">Colour palette</label><select id="palette"><option value="security">Studio · teal & amber</option><option value="accessible">Accessible · distinct hues</option><option value="mono">Monochrome · line patterns</option></select><div id="seriesColours"></div><div class="field-pair"><div><label for="width">Width · pixels</label><input id="width" type="number" min="1200" max="6000" step="100" value="2400"></div><div><label for="aspect">Format</label><select id="aspect"><option value="wide">16:9</option><option value="report">4:3</option><option value="square">Square</option></select></div></div><label for="lineWidth">Line weight</label><select id="lineWidth"><option value="2">Fine</option><option value="3" selected>Standard</option><option value="4.5">Bold</option></select><label for="scale">Vertical scale</label><select id="scale"><option value="auto">Automatic · fitted to data</option><option value="zero">Include zero</option><option value="log">Logarithmic · positive values</option><option value="manual">Custom bounds</option></select><div id="bounds" class="field-pair" hidden><div><label for="yMin">Minimum</label><input id="yMin" type="number" step="any"></div><div><label for="yMax">Maximum</label><input id="yMax" type="number" step="any"></div></div><label class="check"><input id="endLabels" type="checkbox" checked> Label latest values</label><label class="check"><input id="grid" type="checkbox" checked> Horizontal gridlines</label><p class="hint">Event markers give context; they do not establish causation. Source, frequency and data dates always accompany exports.</p></details><details id="eventSettings"><summary>Global event markers</summary><label class="check"><input id="events" type="checkbox"> Show global event markers</label><div id="eventOptions" hidden><div class="event-actions"><button id="eventsInRange" type="button">Select in range</button><button id="eventsNone" type="button">Clear</button></div><p id="eventCount" class="hint" aria-live="polite"></p><div id="eventList"></div></div><p class="hint">Choose individual events. Only selected events within the chart dates appear. Event names appear vertically beside their dashed lines in the preview and PNG. Events mark months, not durations or proven price effects.</p></details><hr><h2>3. Export for your reader</h2><button id="export" class="primary full">↓ Download PNG</button><p class="hint">High-resolution image for reports and slides. No account, API key or charting software required.</p><button id="reset" class="full">Reset chart settings</button></aside>
-</div></main>
-<main id="methodology" hidden><div class="intro"><div><span class="eyebrow">TRANSPARENT BY DESIGN</span><h1>Evidence you can explain.</h1><p>What the data measure, how the chart is constructed, and where judgment is required.</p></div></div><div class="method-grid"><article class="panel"><h2>The data</h2><p>This tool uses the IMF Primary Commodity Price System (PCPS), dataflow IMF.RES:PCPS(9.0.0), global area G001. Monthly is the highest observation frequency found in the retrieved dataset; annual and quarterly alternatives are not used.</p><p>Benchmark prices are converted by the IMF to monthly averages from higher-frequency market observations. These are international benchmarks, not country-level import prices, consumer prices or real-time quotes.</p><p>The app retrieves IMF observations through a server-side SDMX API connection. It caches successful responses for six hours. If that request fails, it uses a bundled, dated IMF snapshot and labels the result accordingly. A refresh bypasses the server cache. No synthetic data are used.</p><p id="snapshotInfo"></p><a href="https://www.imf.org/-/media/Files/Research/CommodityPrices/Monthly/pcps-technical-documentation.ashx" target="_blank" rel="noopener">IMF technical documentation ↗</a></article><article class="panel"><h2>Why these commodities?</h2><p>The selection reflects analyst judgment about energy access, food affordability, agricultural inputs, industrial capacity, and strategic supply chains. It includes 44 IMF benchmarks and sector indices. It is not an IMF classification or an economic security score.</p><p>Prices are one signal of stress. Supply concentration, processing capacity, inventories, trade restrictions and physical availability require separate analysis. A price chart cannot establish supply security on its own.</p><p>The rare earth series is a specific carbonate benchmark. It does not represent every rare earth element. Lithium, cobalt, chromium, vanadium and rare earth carbonate use IMF indices because the price units require further reconciliation. Graphite and individual magnet rare earths are not covered here.</p></article><article class="panel"><h2>Chart calculations</h2><ul><li><strong>Original prices:</strong> IMF observations in the stated units. Multiple series require a common unit. Specialist minerals and sector benchmarks use the IMF index.</li><li><strong>Indexed comparison:</strong> observation ÷ observation in the common base month × 100. Blank base selects the first positive month shared by all selected series.</li><li><strong>Year-on-year:</strong> (observation ÷ observation exactly 12 months earlier − 1) × 100.</li><li><strong>Month-on-month:</strong> (observation ÷ observation exactly one month earlier − 1) × 100.</li><li><strong>Smoothing:</strong> trailing arithmetic mean of the displayed measure, using 3 or 12 complete consecutive months within the chart window.</li></ul><p>Missing months remain gaps. The tool does not interpolate or treat missing observations as zero. Changes with a missing or nonpositive denominator are omitted. Nominal prices are not adjusted for inflation or exchange rates.</p></article><article class="panel"><h2>Using it in your practice</h2><ol><li>Start with a briefing preset, or search and select up to six commodities.</li><li>Choose a comparison and date range. Add a clear title, context and your practice name.</li><li>Open design settings to customise colours, format, typography and scale.</li><li>Download PNG for the report, CSV for auditability, and a recipe for repeat work.</li></ol><p>Open <strong>Global event markers</strong> to choose from five sourced events: China joins WTO, Lehman Brothers collapse, COVID-19, Russia invades Ukraine and US attacks Iran. The dates are represented at monthly frequency. The catalogue is a curated reference list, not a complete event history. Event names appear directly beside the dashed lines. Long labels wrap, and nearby labels are staggered to keep them readable. Only events inside the chosen date range appear; event choices are retained in saved charts and recipes. The COVID-19 marker uses the WHO pandemic declaration in March 2020. The US attacks Iran marker uses the launch of Operation Epic Fury on 28 February 2026.</p><p>Saved chart settings stay in this browser on this device. Download a recipe to move them elsewhere. Recipes contain chart settings, not data; reopening can use revised IMF observations. CSV exports retain raw observations and displayed values.</p><p>Default PNG width is 2400 pixels. A 6000-pixel export supports larger print layouts. Source, retrieval date, observation coverage, index base and smoothing remain visible on exports. Titles and notes are analyst-authored; check them before issuing a briefing.</p><p>The hosted workspace is private by default. Downloads can be included in client deliverables. Consult <a href="https://www.imf.org/en/About/Terms-of-Use" target="_blank" rel="noopener">IMF terms of use</a> for your intended redistribution.</p></article></div><button id="back" class="primary">← Back to chart studio</button></main>
-<footer>Commodity Security Studio <span>Independent analytical tool · International Monetary Fund data · Monthly benchmarks</span></footer><div id="toast" role="status" hidden></div><script type="module" src="/app.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Create sourced commodity charts and reproducible briefings from monthly IMF observations."
+    />
+    <meta name="theme-color" content="#17595b" />
+    <title>Commodity Security Studio</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#chartHeading">Skip to chart preview</a>
+    <header>
+      <div class="brand">
+        <span class="mark" aria-hidden="true">▥</span>
+        <div>
+          <strong>Commodity Security Studio</strong
+          ><span>Economic security · Monthly IMF benchmarks</span>
+        </div>
+      </div>
+      <nav aria-label="Main">
+        <button id="studioTab" class="nav active" aria-current="page">
+          Chart studio</button
+        ><button id="methodTab" class="nav">Data & methodology</button>
+      </nav>
+    </header>
+    <main id="studio">
+      <div class="intro">
+        <div>
+          <h1>Build your commodity briefing.</h1>
+          <p>
+            Select benchmarks, shape the chart, and keep the evidence behind it.
+          </p>
+        </div>
+      </div>
+      <div class="data-bar">
+        <span class="dot" aria-hidden="true"></span
+        ><span id="dataStatus" role="status"
+          >Loading verified IMF observations…</span
+        ><button id="refresh">Refresh IMF data</button>
+      </div>
+      <div id="frozenBar" class="notice" hidden>
+        <strong>Frozen briefing</strong><span id="frozenInfo"></span
+        ><button id="useCurrent">Return to current IMF data</button>
+      </div>
+      <div class="preset-bar">
+        <span>Start with a briefing</span>
+        <div id="presets" aria-label="Briefing presets"></div>
+        <span id="presetName" class="badge" role="status"></span>
+      </div>
+      <button id="openEditor" class="primary mobile-editor">Edit chart</button>
+      <div class="workspace">
+        <aside class="editor panel" id="editor" aria-label="Chart editor">
+          <div class="editor-heading">
+            <h2>Chart editor</h2>
+            <button id="closeEditor" class="mobile-editor">Show preview</button>
+          </div>
+          <div class="editor-tabs" role="tablist" aria-label="Chart settings">
+            <button
+              id="seriesTab"
+              role="tab"
+              aria-controls="seriesPane"
+              aria-selected="true"
+              tabindex="0"
+            >
+              Series
+            </button>
+            <button
+              id="dataTab"
+              role="tab"
+              aria-controls="dataPane"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Data
+            </button>
+            <button
+              id="appearanceTab"
+              role="tab"
+              aria-controls="appearancePane"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Design
+            </button>
+            <button
+              id="exportTab"
+              role="tab"
+              aria-controls="exportPane"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Export
+            </button>
+          </div>
+          <section id="seriesPane" role="tabpanel" aria-labelledby="seriesTab">
+            <div class="panel-heading">
+              <h3>Choose commodities</h3>
+              <span id="count" class="badge">0 / 6</span>
+            </div>
+            <label for="search">Search commodities</label
+            ><input
+              id="search"
+              type="search"
+              placeholder="Try copper, food or battery"
+            />
+            <div class="selection-actions">
+              <span>Up to six series</span
+              ><button id="clear">Clear selection</button>
+            </div>
+            <div id="catalogue"></div>
+            <p id="noMatches" class="hint" hidden>
+              No matches. Try another commodity or topic.
+            </p>
+          </section>
+          <section
+            id="dataPane"
+            role="tabpanel"
+            aria-labelledby="dataTab"
+            hidden
+          >
+            <label for="mode">Comparison</label
+            ><select id="mode">
+              <option value="index">Indexed comparison · base = 100</option>
+              <option value="native">Original prices / IMF index</option>
+              <option value="yoy">Year-on-year change · %</option>
+              <option value="mom">Month-on-month change · %</option>
+            </select>
+            <p id="modeHint" class="hint"></p>
+            <div id="unitConflict" class="notice" hidden>
+              <p id="unitConflictText"></p>
+              <button id="useIndex">Use indexed comparison</button>
+            </div>
+            <label class="check"
+              ><input id="followLatest" type="checkbox" />Follow latest
+              observations</label
+            >
+            <div id="ranges" class="quick-ranges" aria-label="Date range">
+              <button data-years="3" aria-pressed="false">3Y</button
+              ><button data-years="5" aria-pressed="true">5Y</button
+              ><button data-years="10" aria-pressed="false">10Y</button
+              ><button data-years="0" aria-pressed="false">All</button
+              ><span id="customRange" class="badge" hidden>Custom</span>
+            </div>
+            <div class="field-pair">
+              <div>
+                <label for="start">From</label
+                ><input type="month" id="start" aria-describedby="dateError" />
+              </div>
+              <div>
+                <label for="end">To</label
+                ><input type="month" id="end" aria-describedby="dateError" />
+              </div>
+            </div>
+            <p id="dateError" class="field-error" role="status" hidden></p>
+            <p id="rangeInfo" class="hint"></p>
+            <div id="baseField">
+              <label for="base"
+                >Base month <span class="optional">optional</span></label
+              ><input type="month" id="base" aria-describedby="baseError" />
+              <p class="hint">
+                Blank uses the first positive month shared by every series.
+              </p>
+              <p id="baseError" class="field-error" role="status" hidden></p>
+            </div>
+            <label for="smooth">Smoothing</label
+            ><select id="smooth">
+              <option value="1">None · monthly observations</option>
+              <option value="3">3-month trailing average</option>
+              <option value="12">12-month trailing average</option>
+            </select>
+            <label class="check"
+              ><input id="showInsights" type="checkbox" />Show descriptive
+              comparisons below chart</label
+            >
+            <details>
+              <summary>Global event markers</summary>
+              <label class="check"
+                ><input id="events" type="checkbox" />Show global event
+                markers</label
+              >
+              <div id="eventOptions" hidden>
+                <label for="eventStyle">Event labels</label
+                ><select id="eventStyle">
+                  <option value="vertical">Vertical names</option>
+                  <option value="key">Compact numbered key</option>
+                  <option value="none">Marker lines only</option>
+                </select>
+                <div class="event-actions">
+                  <button id="eventsInRange">Select in range</button
+                  ><button id="eventsNone">Clear events</button>
+                </div>
+                <p id="eventCount" class="hint" aria-live="polite"></p>
+                <div id="eventList"></div>
+              </div>
+              <p class="hint">
+                Events mark months, not durations or proven price effects.
+              </p>
+            </details>
+          </section>
+          <section
+            id="appearancePane"
+            role="tabpanel"
+            aria-labelledby="appearanceTab"
+            hidden
+          >
+            <label for="title">Chart title</label
+            ><textarea id="title" rows="2" maxlength="140"></textarea>
+            <label for="subtitle"
+              >Subtitle <span class="optional">optional</span></label
+            ><input id="subtitle" maxlength="180" />
+            <label for="note"
+              >Analyst note <span class="optional">optional</span></label
+            ><textarea id="note" rows="3" maxlength="260"></textarea>
+            <label for="credit"
+              >Prepared by <span class="optional">optional</span></label
+            ><input id="credit" maxlength="80" />
+            <label for="theme">Chart theme</label
+            ><select id="theme">
+              <option value="paper">Report · white</option>
+              <option value="warm">Editorial · warm paper</option>
+              <option value="dark">Presentation · dark navy</option>
+            </select>
+            <label for="font">Typography</label
+            ><select id="font">
+              <option value="sans">Clean sans serif</option>
+              <option value="serif">Editorial serif title</option>
+            </select>
+            <label for="palette">Colour palette</label
+            ><select id="palette">
+              <option value="security">Studio · teal & amber</option>
+              <option value="accessible">Accessible · distinct hues</option>
+              <option value="mono">Monochrome · line patterns</option>
+            </select>
+            <div id="seriesColours"></div>
+            <label for="lineWidth">Line weight</label
+            ><select id="lineWidth">
+              <option value="2">Fine</option>
+              <option value="3">Standard</option>
+              <option value="4.5">Bold</option>
+            </select>
+            <label for="scale">Vertical scale</label
+            ><select id="scale">
+              <option value="auto">Automatic · fitted to data</option>
+              <option value="zero">Include zero</option>
+              <option value="log">Logarithmic · positive values</option>
+              <option value="manual">Custom bounds</option>
+            </select>
+            <div id="bounds" class="field-pair" hidden>
+              <div>
+                <label for="yMin">Minimum</label
+                ><input
+                  id="yMin"
+                  type="number"
+                  step="any"
+                  aria-describedby="boundsError"
+                />
+              </div>
+              <div>
+                <label for="yMax">Maximum</label
+                ><input
+                  id="yMax"
+                  type="number"
+                  step="any"
+                  aria-describedby="boundsError"
+                />
+              </div>
+            </div>
+            <p id="boundsError" class="field-error" role="status" hidden></p>
+            <label class="check"
+              ><input id="endLabels" type="checkbox" />Label latest
+              values</label
+            ><label class="check"
+              ><input id="grid" type="checkbox" />Horizontal gridlines</label
+            >
+          </section>
+          <section
+            id="exportPane"
+            role="tabpanel"
+            aria-labelledby="exportTab"
+            hidden
+          >
+            <label for="outputPreset">Publication size</label
+            ><select id="outputPreset">
+              <option value="report-wide">Report · 160 mm wide</option>
+              <option value="report-column">Report column · 85 mm wide</option>
+              <option value="slide">Presentation · 280 mm wide</option>
+              <option value="custom">Custom size</option>
+            </select>
+            <p class="hint">
+              Axes are 9 pt; source notes are 7.5 pt at the chosen print width.
+              Place the image at this width to preserve text size.
+            </p>
+            <div class="field-pair">
+              <div>
+                <label for="physicalWidthMm">Print width · mm</label
+                ><input
+                  id="physicalWidthMm"
+                  type="number"
+                  min="85"
+                  max="320"
+                  step="1"
+                  aria-describedby="outputError"
+                />
+              </div>
+              <div>
+                <label for="width">Image width · pixels</label
+                ><input
+                  id="width"
+                  type="number"
+                  min="1200"
+                  max="6000"
+                  step="100"
+                  aria-describedby="outputError"
+                />
+              </div>
+            </div>
+            <label for="aspect">Format</label
+            ><select id="aspect">
+              <option value="wide">16:9</option>
+              <option value="report">4:3</option>
+              <option value="square">Square</option>
+              <option value="portrait">Portrait · 3:4</option>
+            </select>
+            <p id="outputError" class="field-error" role="status" hidden></p>
+            <p id="outputInfo" class="hint"></p>
+            <p class="hint">
+              Use the export menu above the preview for PNG, vector SVG, audit
+              CSV, settings recipes and frozen briefings.
+            </p>
+            <hr />
+            <h3>Saved charts</h3>
+            <p class="hint">
+              Stored in this browser. Saving a new copy never replaces another
+              chart.
+            </p>
+            <div class="button-row">
+              <button id="save">Save new copy</button
+              ><button id="updateSaved" disabled>Update saved chart</button>
+            </div>
+            <p id="savedInfo" class="hint"></p>
+            <div id="savedCharts"></div>
+            <label class="button import-button" for="importRecipe"
+              >Open settings recipe or frozen briefing<input
+                type="file"
+                id="importRecipe"
+                accept="application/json,.json"
+            /></label>
+            <p class="hint">
+              A settings recipe uses current data. A frozen briefing retains
+              exact data and provenance.
+            </p>
+            <button id="reset" class="full">Reset chart settings</button>
+          </section>
+        </aside>
+        <section class="preview-column">
+          <div class="preview-toolbar">
+            <div>
+              <h2 id="chartHeading" tabindex="-1">Chart preview</h2>
+              <p id="previewMeta" class="hint"></p>
+            </div>
+            <div class="preview-actions">
+              <button id="zoom" aria-pressed="false">Enlarge preview</button>
+              <div class="export-control">
+                <button id="exportTop" class="primary" disabled>
+                  Download PNG</button
+                ><button
+                  id="exportMenuButton"
+                  aria-expanded="false"
+                  aria-controls="exportMenu"
+                  disabled
+                >
+                  More exports ▾
+                </button>
+                <div id="exportMenu" class="export-menu" hidden>
+                  <button id="svg">SVG · editable vector</button
+                  ><button id="csv">CSV · audit data</button
+                  ><button id="recipe">
+                    Settings recipe · current data on reopen</button
+                  ><button id="freeze">
+                    Freeze briefing · exact data and settings
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div
+            id="selectedSeries"
+            class="selected-series"
+            aria-label="Selected commodities"
+          ></div>
+          <p id="selectionEmpty" class="hint" hidden>
+            Select a commodity in the Series editor to begin.
+          </p>
+          <div id="chartError" class="notice" role="alert" hidden></div>
+          <div class="preview-scroll" id="previewScroll">
+            <div class="chart-card">
+              <div id="chart" aria-label="Commodity chart preview"></div>
+              <div id="hover" class="hover" hidden></div>
+            </div>
+          </div>
+          <div class="below-chart">
+            <span id="sizeBadge"></span
+            ><span>Preview and export share the same design.</span>
+          </div>
+          <div id="insights" class="insights"></div>
+          <p id="insightMethod" class="hint" hidden>
+            Comparisons use the first and latest nonmissing displayed
+            observations in the selected range. Peak-to-latest compares the
+            latest value with the highest displayed value. These describe
+            prices, not supply-security outcomes.
+          </p>
+          <details class="panel source-details">
+            <summary>Selected benchmarks & source details</summary>
+            <div id="benchmarkDetails"></div>
+            <p>
+              <a
+                href="https://data.imf.org/en/Data-Explorer?datasetUrn=IMF.RES:PCPS(9.0.0)"
+                target="_blank"
+                rel="noopener"
+                >Open IMF Data Explorer ↗</a
+              >
+            </p>
+          </details>
+        </section>
+      </div>
+    </main>
+    <main id="methodology" hidden>
+      <div class="intro">
+        <div>
+          <span class="eyebrow">TRANSPARENT BY DESIGN</span>
+          <h1>Evidence you can explain.</h1>
+          <p>
+            What the data measure, how the chart is constructed, and where
+            judgment is required.
+          </p>
+        </div>
+      </div>
+      <div class="method-grid">
+        <article class="panel">
+          <h2>The data</h2>
+          <p>
+            This tool uses the IMF Primary Commodity Price System (PCPS),
+            dataflow IMF.RES:PCPS(9.0.0), global area G001. Monthly is the
+            highest observation frequency found in the retrieved dataset; annual
+            and quarterly alternatives are not used.
+          </p>
+          <p>
+            Benchmark prices are converted by the IMF to monthly averages from
+            higher-frequency market observations. These are international
+            benchmarks, not country-level import prices, consumer prices or
+            real-time quotes.
+          </p>
+          <p>
+            The app retrieves IMF observations through a server-side SDMX API
+            connection. It caches successful responses for six hours. If a
+            refresh fails, it retains the last successful observations and their
+            original retrieval date. The bundled, dated snapshot is used when no
+            newer observations are available. Responses losing more than 5% of
+            known history, or moving a series endpoint backwards, are rejected.
+            A refresh bypasses the server cache. No synthetic data are used.
+          </p>
+          <p id="snapshotInfo"></p>
+          <a
+            href="https://www.imf.org/-/media/Files/Research/CommodityPrices/Monthly/pcps-technical-documentation.ashx"
+            target="_blank"
+            rel="noopener"
+            >IMF technical documentation ↗</a
+          >
+        </article>
+        <article class="panel">
+          <h2>Why these commodities?</h2>
+          <p>
+            The selection reflects analyst judgment about energy access, food
+            affordability, agricultural inputs, industrial capacity, and
+            strategic supply chains. It includes 44 IMF benchmarks and sector
+            indices. It is not an IMF classification or an economic security
+            score.
+          </p>
+          <p>
+            Prices are one signal of stress. Supply concentration, processing
+            capacity, inventories, trade restrictions and physical availability
+            require separate analysis. A price chart cannot establish supply
+            security on its own.
+          </p>
+          <p>
+            The rare earth series is a specific carbonate benchmark. It does not
+            represent every rare earth element. Lithium, cobalt, chromium,
+            vanadium and rare earth carbonate use IMF indices because the price
+            units require further reconciliation. Graphite and individual magnet
+            rare earths are not covered here.
+          </p>
+        </article>
+        <article class="panel">
+          <h2>Chart calculations</h2>
+          <ul>
+            <li>
+              <strong>Original prices:</strong> IMF observations in the stated
+              units. Multiple series require a common unit. Specialist minerals
+              and sector benchmarks use the IMF index.
+            </li>
+            <li>
+              <strong>Indexed comparison:</strong> observation ÷ observation in
+              the common base month × 100. Blank base selects the first positive
+              month shared by all selected series.
+            </li>
+            <li>
+              <strong>Year-on-year:</strong> (observation ÷ observation exactly
+              12 months earlier − 1) × 100.
+            </li>
+            <li>
+              <strong>Month-on-month:</strong> (observation ÷ observation
+              exactly one month earlier − 1) × 100.
+            </li>
+            <li>
+              <strong>Smoothing:</strong> trailing arithmetic mean of the
+              displayed measure, using 3 or 12 complete consecutive months
+              within the chart window.
+            </li>
+          </ul>
+          <p>
+            Missing months remain gaps. The tool does not interpolate or treat
+            missing observations as zero. Changes with a missing or nonpositive
+            denominator are omitted. Nominal prices are not adjusted for
+            inflation or exchange rates.
+          </p>
+        </article>
+        <article class="panel">
+          <h2>Using it in your practice</h2>
+          <ol>
+            <li>
+              Start with a briefing preset, or search and select up to six
+              commodities.
+            </li>
+            <li>
+              Choose a comparison and date range. Add a clear title, context and
+              your practice name.
+            </li>
+            <li>
+              Open design settings to customise colours, format, typography and
+              scale.
+            </li>
+            <li>
+              Download PNG for the report, CSV for auditability, and a recipe
+              for repeat work.
+            </li>
+          </ol>
+          <p>
+            Open <strong>Global event markers</strong> to choose from five
+            sourced events: China joins WTO, Lehman Brothers collapse, COVID-19,
+            Russia invades Ukraine and US attacks Iran. The dates are
+            represented at monthly frequency. The catalogue is a curated
+            reference list, not a complete event history. Choose vertical event
+            names, a compact numbered key, or marker lines without labels. Long
+            labels wrap to measured text widths. Only events inside the chosen
+            date range appear; event choices are retained in saved charts and
+            recipes. The COVID-19 marker uses the WHO pandemic declaration in
+            March 2020. The US attacks Iran marker uses the launch of Operation
+            Epic Fury on 28 February 2026.
+          </p>
+          <p>
+            Saved chart settings stay in this browser on this device. Download a
+            settings recipe to move them elsewhere; it uses current observations
+            when reopened. Freeze a briefing to retain exact observations,
+            settings and provenance. Opening a frozen briefing locks its data
+            until you explicitly return to current IMF observations. CSV exports
+            retain raw observations and displayed values.
+          </p>
+          <p>
+            Report and slide presets set a physical publication width with
+            9-point axes and 7.5-point source notes. PNG resolution metadata
+            reflects that width. SVG retains vector text and lines. Source,
+            retrieval date, observation coverage, index base and smoothing
+            remain visible on exports. Titles and notes are analyst-authored;
+            check them before issuing a briefing.
+          </p>
+          <p>
+            The hosted workspace is private by default. Downloads can be
+            included in client deliverables. Consult
+            <a
+              href="https://www.imf.org/en/About/Terms-of-Use"
+              target="_blank"
+              rel="noopener"
+              >IMF terms of use</a
+            >
+            for your intended redistribution.
+          </p>
+        </article>
+      </div>
+      <button id="back" class="primary">← Back to chart studio</button>
+    </main>
+    <footer>
+      Commodity Security Studio
+      <span>Independent analytical tool · Monthly IMF benchmarks</span>
+    </footer>
+    <div id="toast" class="toast" role="status" hidden>
+      <span id="toastText"></span><button id="undo" hidden>Undo remove</button>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
