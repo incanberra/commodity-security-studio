@@ -1,5 +1,6 @@
 import { visibleEvents } from "./events.js";
 import { provenanceLabel } from "./data-state.js";
+import { sourceNotationFor } from "./settings.js";
 
 export const PALETTES = {
   security: ["#17595b", "#c3832e", "#48749b", "#ac546a", "#706894", "#647c3e"],
@@ -188,7 +189,7 @@ export function renderChart(data, settings, provenance) {
   );
   const eventStyle = settings.eventStyle || "vertical";
   const sourceText = [
-    "Source: IMF Primary Commodity Price System · IMF.RES:PCPS(9.0.0) · Monthly averages.",
+    sourceNotationFor(settings),
     "Observations " +
       dateLabel(earliest) +
       "–" +

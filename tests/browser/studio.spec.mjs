@@ -257,6 +257,26 @@ test("same-title copies, explicit updates and removal undo are independent", asy
 test("PNG, vector SVG and frozen briefing downloads preserve size and provenance", async ({
   page,
 }) => {
+  await editor(page, "Design");
+  const notation =
+    "Source: IMF commodity data; analysis by Research & Strategy.";
+  await page.getByLabel("Source notation", { exact: true }).fill(notation);
+  await expect(page.locator("#chart")).toContainText(notation);
+  await editor(page, "Export");
+  await page
+    .getByRole("button", { name: "Save new copy", exact: true })
+    .click();
+  await page.reload();
+  await editor(page, "Export");
+  await page
+    .locator("#savedCharts")
+    .getByRole("button", { name: "Open", exact: true })
+    .click();
+  await editor(page, "Design");
+  await expect(page.getByLabel("Source notation", { exact: true })).toHaveValue(
+    notation,
+  );
+  await preview(page);
   const pngEvent = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download PNG", exact: true }).click();
   const png = await pngEvent,
@@ -277,6 +297,7 @@ test("PNG, vector SVG and frozen briefing downloads preserve size and provenance
   const source = await readFile(await svg.path(), "utf8");
   expect(source).toContain('width="160mm"');
   expect(source).toContain("<path");
+  expect(source).toContain(notation.replaceAll("&", "&amp;"));
   await page
     .getByRole("button", { name: "More exports", exact: false })
     .click();
@@ -292,10 +313,17 @@ test("PNG, vector SVG and frozen briefing downloads preserve size and provenance
   const parsed = JSON.parse(await readFile(path, "utf8"));
   expect(parsed.data.series).toHaveLength(4);
   expect(parsed.data.retrievedAt).toBe(SNAPSHOT.retrievedAt);
+  expect(parsed.settings.sourceNotation).toBe(notation);
   await editor(page, "Export");
   await page.locator("#importRecipe").setInputFiles(path);
   await preview(page);
   await expect(page.locator("#frozenBar")).toBeVisible();
+  await editor(page, "Design");
+  await expect(page.getByLabel("Source notation", { exact: true })).toHaveValue(
+    notation,
+  );
+  await page.getByLabel("Source notation", { exact: true }).fill("");
+  await expect(page.locator("#chart")).toContainText(DEFAULTS.sourceNotation);
   await editor(page, "Series");
   await expect(
     page.getByRole("checkbox", { name: "Copper", exact: true }),

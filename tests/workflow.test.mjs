@@ -5,6 +5,8 @@ import {
   validateRecipe,
   migrateSaved,
   OUTPUT_PRESETS,
+  DEFAULT_SOURCE_NOTATION,
+  recipeFor,
 } from "../src/settings.js";
 import {
   followLatest,
@@ -22,6 +24,46 @@ import {
 import { renderChart, wrapText, textWidth } from "../src/chart.js";
 import { chartData, parseCSV, normaliseRows } from "../src/data.js";
 import { SNAPSHOT } from "../src/snapshot.js";
+
+test("custom source notation survives settings and frozen exports without changing provenance", () => {
+  const settings = {
+    ...DEFAULTS,
+    sourceNotation: 'Source: Research & analysis <team> "IMF".',
+  };
+  assert.equal(
+    validateRecipe(recipeFor(settings)).sourceNotation,
+    settings.sourceNotation,
+  );
+  assert.equal(
+    migrateSaved([recipeFor(settings)])[0].settings.sourceNotation,
+    settings.sourceNotation,
+  );
+  assert.equal(
+    openBriefing(freezeBriefing(settings, SNAPSHOT)).settings.sourceNotation,
+    settings.sourceNotation,
+  );
+  const data = chartData(SNAPSHOT.series, settings);
+  const chart = renderChart(data, settings, SNAPSHOT);
+  assert.match(chart.svg, /Research &amp; analysis &lt;team&gt;/);
+  assert.match(chart.svg, /Retrieved/);
+  assert.match(chart.svg, /Verified bundled IMF snapshot/);
+  const csv = auditCSV(data, settings, SNAPSHOT, chart);
+  assert.match(csv, /"source_notation"/);
+  assert.ok(
+    csv.includes('"' + settings.sourceNotation.replaceAll('"', '""') + '"'),
+  );
+  assert.ok(csv.includes(SNAPSHOT.dataset));
+  for (const sourceNotation of [undefined, "", "  "]) {
+    assert.ok(
+      renderChart(data, { ...settings, sourceNotation }, SNAPSHOT).svg.includes(
+        DEFAULT_SOURCE_NOTATION,
+      ),
+    );
+  }
+  const legacy = recipeFor(DEFAULTS);
+  delete legacy.settings.sourceNotation;
+  assert.equal(validateRecipe(legacy).sourceNotation, DEFAULT_SOURCE_NOTATION);
+});
 
 test("new live months follow relative ranges while custom historical windows stay fixed", () => {
   const newer = structuredClone(SNAPSHOT.series);

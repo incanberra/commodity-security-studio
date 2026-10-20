@@ -1,6 +1,13 @@
 import { PRESETS, CATALOGUE } from "./catalogue.js";
 import { DEFAULT_EVENT_IDS, normaliseEventIds } from "./events.js";
 
+export const DEFAULT_SOURCE_NOTATION =
+  "Source: IMF Primary Commodity Price System · IMF.RES:PCPS(9.0.0) · Monthly averages.";
+
+export function sourceNotationFor(settings) {
+  return settings.sourceNotation?.trim() || DEFAULT_SOURCE_NOTATION;
+}
+
 export const OUTPUT_PRESETS = {
   "report-wide": {
     label: "Report · 160 mm wide",
@@ -27,6 +34,7 @@ export const DEFAULTS = {
   subtitle: "",
   note: "",
   credit: "",
+  sourceNotation: DEFAULT_SOURCE_NOTATION,
   mode: "index",
   start: "2021-09",
   end: "2026-09",
@@ -75,6 +83,7 @@ export function validateRecipe(input) {
     "subtitle",
     "note",
     "credit",
+    "sourceNotation",
     "start",
     "end",
     "base",
@@ -82,7 +91,9 @@ export function validateRecipe(input) {
     "yMax",
   ]) {
     const max =
-      { title: 140, subtitle: 180, note: 260, credit: 80 }[field] || 20;
+      { title: 140, subtitle: 180, note: 260, credit: 80, sourceNotation: 300 }[
+        field
+      ] || 20;
     s[field] = String(s[field] ?? "").slice(0, max);
   }
   const choices = {

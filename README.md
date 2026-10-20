@@ -24,6 +24,7 @@ See [QUICKSTART.md](QUICKSTART.md) for the user guide.
 - Axes are 9 pt and source notes 7.5 pt at the selected physical width. Place exports at that width to preserve legibility.
 - PNG resolution metadata encodes the selected print width. SVG has physical millimetre dimensions and vector text/lines.
 - Exports include source, observation and retrieval dates, transformations and any custom-axis clipping disclosure.
+- Edit Source notation in the Design tab to customise the citation in previews and image exports. Blank restores the default IMF citation. Saved charts, settings recipes, frozen briefings and audit CSV retain the notation; underlying data provenance remains attached.
 - Audit CSV includes raw/displayed values, units, provenance, scale/bounds, clipping state and app version.
 - Settings recipes use current data when reopened. Frozen briefing JSON includes exact selected-series observations (including history), settings, provenance and app/schema versions.
 - Frozen data stay locked until the user explicitly returns to current IMF observations. Only included benchmarks can be selected.
