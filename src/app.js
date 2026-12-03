@@ -15,6 +15,7 @@ import {
   validateRecipe,
   migrateSaved,
   recipeFor,
+  titleForSelectionChange,
 } from "./settings.js";
 import {
   APP_VERSION,
@@ -141,6 +142,13 @@ function edit() {
   scheduleRender();
 }
 
+function updateSelection(nextIds) {
+  settings.ids = nextIds;
+  settings.title = titleForSelectionChange(settings);
+  if (payload) settings = followLatest(settings, payload.series);
+  syncFields();
+  edit();
+}
 function buildCatalogue() {
   GROUPS.forEach((group, index) => {
     const section = element("section", "group");
@@ -157,12 +165,11 @@ function buildCatalogue() {
           notify("Choose up to six series to keep the chart readable.");
           return;
         }
-        settings.ids = input.checked
-          ? [...settings.ids, commodity.id]
-          : settings.ids.filter((id) => id !== commodity.id);
-        if (payload) settings = followLatest(settings, payload.series);
-        syncFields();
-        edit();
+        updateSelection(
+          input.checked
+            ? [...settings.ids, commodity.id]
+            : settings.ids.filter((id) => id !== commodity.id),
+        );
       });
       const span = element("span", "", commodity.name);
       span.append(
@@ -306,10 +313,7 @@ function updateChips() {
     const remove = action(
       "×",
       () => {
-        settings.ids = settings.ids.filter((selected) => selected !== id);
-        if (payload) settings = followLatest(settings, payload.series);
-        syncFields();
-        edit();
+        updateSelection(settings.ids.filter((selected) => selected !== id));
       },
       id + "-remove",
     );
@@ -478,10 +482,15 @@ function renderInsights() {
   $("insights").hidden = !settings.showInsights;
   $("insightMethod").hidden = !settings.showInsights;
   if (!settings.showInsights) return;
-  const cards = current.series.flatMap((series) => {
+  const palette = chartPalette(settings);
+  const cards = current.series.flatMap((series, index) => {
     const summary = seriesSummary(series.points);
     if (!summary) return [];
     const card = element("article", "insight");
+    card.style.setProperty(
+      "--series-colour",
+      settings.colours[series.id] || palette[index % palette.length],
+    );
     card.append(
       element("strong", "", series.name),
       element(
@@ -819,8 +828,7 @@ $("resetNotation").addEventListener("click", () => {
 });
 $("search").addEventListener("input", updateCatalogue);
 $("clear").addEventListener("click", () => {
-  settings.ids = [];
-  edit();
+  updateSelection([]);
 });
 $("useIndex").addEventListener("click", () => {
   settings.mode = "index";

@@ -4,6 +4,24 @@ import { DEFAULT_EVENT_IDS, normaliseEventIds } from "./events.js";
 export const DEFAULT_SOURCE_NOTATION =
   "Source: IMF Primary Commodity Price System · IMF.RES:PCPS(9.0.0) · Monthly averages.";
 
+export const HOLDING_TITLE = "Add your chart title";
+
+/**
+ * Replaces a preset title with a holding title when the selected commodities
+ * no longer match that preset, while preserving custom analyst-written titles.
+ */
+export function titleForSelectionChange(settings) {
+  const matchedPreset = PRESETS.find(
+    (preset) => preset.title === settings.title,
+  );
+  if (!matchedPreset) return settings.title;
+  const presetSet = new Set(matchedPreset.ids);
+  const sameSelection =
+    settings.ids.length === presetSet.size &&
+    settings.ids.every((id) => presetSet.has(id));
+  return sameSelection ? settings.title : HOLDING_TITLE;
+}
+
 export function sourceNotationFor(settings) {
   return settings.sourceNotation?.trim() || DEFAULT_SOURCE_NOTATION;
 }

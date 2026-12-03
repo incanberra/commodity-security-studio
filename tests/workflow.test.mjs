@@ -6,6 +6,8 @@ import {
   migrateSaved,
   OUTPUT_PRESETS,
   DEFAULT_SOURCE_NOTATION,
+  HOLDING_TITLE,
+  titleForSelectionChange,
   recipeFor,
 } from "../src/settings.js";
 import {
@@ -275,4 +277,23 @@ test("PNG resolution metadata uses intended physical size and a valid pHYs chunk
   assert.equal(view.getUint32(41), 15000);
   assert.equal(view.getUint32(45), 15000);
   assert.equal(bytes[49], 1);
+});
+test("changing selection replaces a preset title with a holding title while preserving custom titles", () => {
+  assert.equal(titleForSelectionChange(DEFAULTS), DEFAULTS.title);
+  assert.equal(
+    titleForSelectionChange({ ...DEFAULTS, ids: DEFAULTS.ids.slice(0, 2) }),
+    HOLDING_TITLE,
+  );
+  assert.equal(
+    titleForSelectionChange({ ...DEFAULTS, ids: [] }),
+    HOLDING_TITLE,
+  );
+  assert.equal(
+    titleForSelectionChange({
+      ...DEFAULTS,
+      title: "Custom analyst heading",
+      ids: DEFAULTS.ids.slice(0, 2),
+    }),
+    "Custom analyst heading",
+  );
 });

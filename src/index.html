@@ -15,7 +15,28 @@
     <a class="skip-link" href="#chartHeading">Skip to chart preview</a>
     <header>
       <div class="brand">
-        <span class="mark" aria-hidden="true">▥</span>
+        <span class="mark" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 18h16" />
+            <path d="M5 14l4.5-4.5 3.5 2.5 6-6.5" />
+            <circle
+              cx="19"
+              cy="5.5"
+              r="1.5"
+              fill="currentColor"
+              stroke="none"
+            />
+          </svg>
+        </span>
         <div>
           <strong>Commodity Security Studio</strong
           ><span>Economic security · Monthly IMF benchmarks</span>
@@ -28,28 +49,31 @@
       </nav>
     </header>
     <main id="studio">
-      <div class="intro">
-        <div>
-          <h1>Build your commodity briefing.</h1>
-          <p>
-            Select benchmarks, shape the chart, and keep the evidence behind it.
-          </p>
+      <div class="studio-top">
+        <div class="intro">
+          <div>
+            <h1>Build your commodity briefing.</h1>
+            <p>
+              Select benchmarks, shape the chart, and keep the evidence behind
+              it.
+            </p>
+          </div>
         </div>
-      </div>
-      <div class="data-bar">
-        <span class="dot" aria-hidden="true"></span
-        ><span id="dataStatus" role="status"
-          >Loading verified IMF observations…</span
-        ><button id="refresh">Refresh IMF data</button>
+        <div class="data-bar">
+          <span class="dot" aria-hidden="true"></span
+          ><span id="dataStatus" role="status"
+            >Loading verified IMF observations…</span
+          ><button id="refresh">Refresh IMF data</button>
+        </div>
       </div>
       <div id="frozenBar" class="notice" hidden>
         <strong>Frozen briefing</strong><span id="frozenInfo"></span
         ><button id="useCurrent">Return to current IMF data</button>
       </div>
       <div class="preset-bar">
-        <span>Start with a briefing</span>
+        <span class="preset-label">Start with a briefing</span>
         <div id="presets" aria-label="Briefing presets"></div>
-        <span id="presetName" class="badge" role="status"></span>
+        <span id="presetName" class="preset-status" role="status"></span>
       </div>
       <button id="openEditor" class="primary mobile-editor">Edit chart</button>
       <div class="workspace">
@@ -446,7 +470,6 @@
     <main id="methodology" hidden>
       <div class="intro">
         <div>
-          <span class="eyebrow">TRANSPARENT BY DESIGN</span>
           <h1>Evidence you can explain.</h1>
           <p>
             What the data measure, how the chart is constructed, and where
