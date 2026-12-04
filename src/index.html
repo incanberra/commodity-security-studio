@@ -54,15 +54,14 @@
           <div>
             <h1>Build your commodity briefing.</h1>
             <p>
-              Select benchmarks, shape the chart, and keep the evidence behind
-              it.
+              Choose up to six IMF benchmarks, adjust the chart and download it
+              with its sources.
             </p>
           </div>
         </div>
         <div class="data-bar">
           <span class="dot" aria-hidden="true"></span
-          ><span id="dataStatus" role="status"
-            >Loading verified IMF observations…</span
+          ><span id="dataStatus" role="status">Loading IMF data…</span
           ><button id="refresh">Refresh IMF data</button>
         </div>
       </div>
@@ -443,7 +442,7 @@
           </div>
           <div class="below-chart">
             <span id="sizeBadge"></span
-            ><span>Preview and export share the same design.</span>
+            ><span>The download matches this preview.</span>
           </div>
           <div id="insights" class="insights"></div>
           <p id="insightMethod" class="hint" hidden>
@@ -470,10 +469,10 @@
     <main id="methodology" hidden>
       <div class="intro">
         <div>
-          <h1>Evidence you can explain.</h1>
+          <h1>How the data and charts work.</h1>
           <p>
-            What the data measure, how the chart is constructed, and where
-            judgment is required.
+            What the data measure, how each chart is calculated and where
+            judgement is needed.
           </p>
         </div>
       </div>
@@ -481,25 +480,24 @@
         <article class="panel">
           <h2>The data</h2>
           <p>
-            This tool uses the IMF Primary Commodity Price System (PCPS),
-            dataflow IMF.RES:PCPS(9.0.0), global area G001. Monthly is the
-            highest observation frequency found in the retrieved dataset; annual
-            and quarterly alternatives are not used.
+            All data come from the IMF Primary Commodity Price System (PCPS),
+            dataflow IMF.RES:PCPS(9.0.0), global area G001. Monthly is the most
+            frequent observation in the dataset, so annual and quarterly series
+            are not used.
           </p>
           <p>
-            Benchmark prices are converted by the IMF to monthly averages from
-            higher-frequency market observations. These are international
-            benchmarks, not country-level import prices, consumer prices or
-            real-time quotes.
+            The IMF averages higher-frequency market prices into monthly
+            figures. These are international benchmarks, not country-level
+            import prices, consumer prices or real-time quotes.
           </p>
           <p>
-            The app retrieves IMF observations through a server-side SDMX API
-            connection. It caches successful responses for six hours. If a
-            refresh fails, it retains the last successful observations and their
-            original retrieval date. The bundled, dated snapshot is used when no
-            newer observations are available. Responses losing more than 5% of
-            known history, or moving a series endpoint backwards, are rejected.
-            A refresh bypasses the server cache. No synthetic data are used.
+            The app gets IMF data through a server-side SDMX API connection and
+            caches successful responses for six hours. If a refresh fails, it
+            keeps the last good data and its original retrieval date. It falls
+            back to the bundled snapshot when nothing newer exists. It rejects
+            any response that loses more than 5% of known history or moves a
+            series' latest month backwards. Refresh skips the cache. No
+            synthetic data are used.
           </p>
           <p id="snapshotInfo"></p>
           <a
@@ -512,24 +510,22 @@
         <article class="panel">
           <h2>Why these commodities?</h2>
           <p>
-            The selection reflects analyst judgment about energy access, food
-            affordability, agricultural inputs, industrial capacity, and
-            strategic supply chains. It includes 44 IMF benchmarks and sector
-            indices. It is not an IMF classification or an economic security
-            score.
+            An analyst picked these 44 IMF benchmarks and sector indices for
+            their link to energy, food, fertiliser, industry and supply chains.
+            They are not an IMF classification or a security score.
           </p>
           <p>
-            Prices are one signal of stress. Supply concentration, processing
-            capacity, inventories, trade restrictions and physical availability
-            require separate analysis. A price chart cannot establish supply
-            security on its own.
+            Price is only one signal. Supply concentration, processing capacity,
+            inventories, trade restrictions and physical availability need
+            separate analysis. A price chart cannot show supply security on its
+            own.
           </p>
           <p>
-            The rare earth series is a specific carbonate benchmark. It does not
-            represent every rare earth element. Lithium, cobalt, chromium,
-            vanadium and rare earth carbonate use IMF indices because the price
-            units require further reconciliation. Graphite and individual magnet
-            rare earths are not covered here.
+            The rare earth series is one carbonate benchmark, not every rare
+            earth element. Lithium, cobalt, chromium, vanadium and rare earth
+            carbonate use IMF indices because their price units need more
+            checking. Graphite and individual magnet rare earths are not
+            covered.
           </p>
         </article>
         <article class="panel">
@@ -537,13 +533,13 @@
           <ul>
             <li>
               <strong>Original prices:</strong> IMF observations in the stated
-              units. Multiple series require a common unit. Specialist minerals
-              and sector benchmarks use the IMF index.
+              units. Multiple series need a common unit. Specialist minerals and
+              sector benchmarks use the IMF index.
             </li>
             <li>
               <strong>Indexed comparison:</strong> observation ÷ observation in
-              the common base month × 100. Blank base selects the first positive
-              month shared by all selected series.
+              the common base month × 100. If you leave the base blank, it uses
+              the first positive month shared by all selected series.
             </li>
             <li>
               <strong>Year-on-year:</strong> (observation ÷ observation exactly
@@ -554,77 +550,71 @@
               exactly one month earlier − 1) × 100.
             </li>
             <li>
-              <strong>Smoothing:</strong> trailing arithmetic mean of the
-              displayed measure, using 3 or 12 complete consecutive months
-              within the chart window.
+              <strong>Smoothing:</strong> trailing average of the displayed
+              values over 3 or 12 consecutive months, all within the chart
+              window.
             </li>
           </ul>
           <p>
-            Missing months remain gaps. The tool does not interpolate or treat
-            missing observations as zero. Changes with a missing or nonpositive
-            denominator are omitted. Nominal prices are not adjusted for
-            inflation or exchange rates.
+            Missing months stay as gaps. The tool does not fill them in or treat
+            them as zero. Changes with a missing or nonpositive earlier value
+            are left out. Nominal prices are not adjusted for inflation or
+            exchange rates.
           </p>
         </article>
         <article class="panel">
-          <h2>Using it in your practice</h2>
+          <h2>How to use it</h2>
           <ol>
+            <li>Start with a preset, or search for up to six commodities.</li>
             <li>
-              Start with a briefing preset, or search and select up to six
-              commodities.
+              Pick a comparison and date range, then add a title, a note and
+              your name.
             </li>
             <li>
-              Choose a comparison and date range. Add a clear title, context and
-              your practice name.
-            </li>
-            <li>
-              Open design settings to customise colours, format, typography and
+              Use the Design tab to change colours, fonts and the vertical
               scale.
             </li>
             <li>
-              Download PNG for the report, CSV for auditability, and a recipe
-              for repeat work.
+              Download the PNG for your report, the CSV to check the numbers,
+              and a settings recipe to repeat the chart later.
             </li>
           </ol>
           <p>
-            Open <strong>Global event markers</strong> to choose from five
-            sourced events: China joins WTO, Lehman Brothers collapse, COVID-19,
-            Russia invades Ukraine and US attacks Iran. The dates are
-            represented at monthly frequency. The catalogue is a curated
-            reference list, not a complete event history. Choose vertical event
-            names, a compact numbered key, or marker lines without labels. Long
-            labels wrap to measured text widths. Only events inside the chosen
-            date range appear; event choices are retained in saved charts and
-            recipes. The COVID-19 marker uses the WHO pandemic declaration in
-            March 2020. The US attacks Iran marker uses the launch of Operation
-            Epic Fury on 28 February 2026.
+            Global event markers, under the Data tab, add up to five dated
+            events: China joins the WTO, the Lehman Brothers collapse, COVID-19,
+            Russia's invasion of Ukraine and the US attack on Iran. Events sit
+            at monthly frequency, and the list is a short reference set, not a
+            full history. Labels can be vertical names, a numbered key or lines
+            only. Only events inside the date range appear, and your choices are
+            kept in saved charts and recipes. The COVID-19 marker uses the WHO
+            pandemic declaration in March 2020. The Iran marker uses the launch
+            of Operation Epic Fury on 28 February 2026.
           </p>
           <p>
-            Saved chart settings stay in this browser on this device. Download a
-            settings recipe to move them elsewhere; it uses current observations
-            when reopened. Freeze a briefing to retain exact observations,
-            settings and provenance. Opening a frozen briefing locks its data
-            until you explicitly return to current IMF observations. CSV exports
-            retain raw observations and displayed values.
+            Saved charts stay in this browser on this device. To move one
+            elsewhere, download a settings recipe; it uses current data when
+            reopened. Freeze a briefing to keep the exact observations, settings
+            and sources. A frozen briefing locks its data until you return to
+            current IMF data. CSV exports keep both the raw observations and the
+            displayed values.
           </p>
           <p>
-            Report and slide presets set a physical publication width with
-            9-point axes and 7.5-point source notes. PNG resolution metadata
-            reflects that width. SVG retains vector text and lines. Source,
-            retrieval date, observation coverage, index base and smoothing
-            remain visible on exports. Titles and notes are analyst-authored;
-            check them before issuing a briefing.
+            Report and slide presets set a print width, with 9-point axes and
+            7.5-point source notes. PNG resolution metadata matches that width,
+            and SVG keeps text and lines as vectors. Exports show the source,
+            retrieval date, coverage, index base and smoothing. You write the
+            titles and notes, so check them before you issue a briefing.
           </p>
           <p>
-            The hosted workspace is private by default. Downloads can be
-            included in client deliverables. Consult
+            This hosted copy is private. You can use downloads in client work,
+            but check the
             <a
               href="https://www.imf.org/en/About/Terms-of-Use"
               target="_blank"
               rel="noopener"
               >IMF terms of use</a
             >
-            for your intended redistribution.
+            before redistributing the data.
           </p>
         </article>
       </div>
