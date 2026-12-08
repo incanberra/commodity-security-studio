@@ -9,7 +9,7 @@
     />
     <meta name="theme-color" content="#17595b" />
     <title>Commodity Security Studio</title>
-    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <a class="skip-link" href="#chartHeading">Skip to chart preview</a>
@@ -234,13 +234,26 @@
             ><textarea id="title" rows="2" maxlength="140"></textarea>
             <label for="subtitle"
               >Subtitle <span class="optional">optional</span></label
-            ><input id="subtitle" maxlength="180" />
+            ><input
+              id="subtitle"
+              maxlength="180"
+              placeholder="Context or units shown under the title"
+            />
             <label for="note"
               >Analyst note <span class="optional">optional</span></label
-            ><textarea id="note" rows="3" maxlength="260"></textarea>
+            ><textarea
+              id="note"
+              rows="3"
+              maxlength="260"
+              placeholder="Optional note shown below the chart"
+            ></textarea>
             <label for="credit"
               >Prepared by <span class="optional">optional</span></label
-            ><input id="credit" maxlength="80" />
+            ><input
+              id="credit"
+              maxlength="80"
+              placeholder="Author or team name"
+            />
             <label for="notationBlock">Source notation</label>
             <textarea
               id="notationBlock"
@@ -437,6 +450,12 @@
           <div class="preview-scroll" id="previewScroll">
             <div class="chart-card">
               <div id="chart" aria-label="Commodity chart preview"></div>
+              <div
+                id="crosshair"
+                class="crosshair"
+                aria-hidden="true"
+                hidden
+              ></div>
               <div id="hover" class="hover" hidden></div>
             </div>
           </div>
@@ -627,6 +646,6 @@
     <div id="toast" class="toast" role="status" hidden>
       <span id="toastText"></span><button id="undo" hidden>Undo remove</button>
     </div>
-    <script type="module" src="/app.js"></script>
+    <script type="module" src="./app.js"></script>
   </body>
 </html>

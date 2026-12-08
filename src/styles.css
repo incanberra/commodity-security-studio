@@ -305,6 +305,8 @@ body.editing .intro {
   max-height: calc(100dvh - 28px);
   overflow-y: auto;
   scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
 .editor-heading {
   display: flex;
@@ -323,6 +325,11 @@ body.editing .intro {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+  box-shadow:
+    0 -12px 0 var(--surface),
+    12px 0 0 var(--surface),
+    -12px 0 0 var(--surface),
+    0 6px 12px -6px rgba(19, 44, 49, 0.08);
   z-index: 2;
 }
 .editor-tabs button {
@@ -381,9 +388,15 @@ input[type="month"] {
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.72;
+}
 textarea {
   resize: vertical;
   line-height: 1.5;
+  scrollbar-width: thin;
 }
 input[aria-invalid="true"] {
   border-color: var(--error);
@@ -714,7 +727,6 @@ hr {
 }
 .preview-scroll {
   overflow: hidden;
-  background: var(--stage);
   border-radius: var(--radius-lg);
 }
 .preview-scroll .chart-card {
@@ -724,6 +736,9 @@ hr {
 .preview-scroll.enlarged {
   height: var(--preview-height, 60dvh);
   overflow: auto;
+  background: var(--stage);
+  border: 1px solid var(--line);
+  scrollbar-width: thin;
 }
 .preview-scroll.enlarged .chart-card {
   width: max(100%, 1100px);
@@ -790,19 +805,57 @@ hr {
   color: var(--muted);
   font-size: var(--text-sm);
 }
+.crosshair {
+  position: absolute;
+  width: 1px;
+  background: rgba(19, 44, 49, 0.28);
+  pointer-events: none;
+}
 .hover {
   position: absolute;
   top: 12px;
   left: 12px;
-  max-width: 85%;
-  padding: 10px 13px;
-  background: rgba(19, 44, 49, 0.94);
+  min-width: 185px;
+  max-width: min(290px, 85%);
+  padding: 10px 12px;
+  background: var(--ink);
   color: #ffffff;
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
   box-shadow: var(--shadow-card);
+  z-index: 3;
+}
+.hover strong {
+  display: block;
+  font-size: var(--text-sm);
+  margin-bottom: 5px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+.hover-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.55;
+}
+.hover-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.hover-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hover-value {
+  font-weight: 600;
+  flex-shrink: 0;
 }
 .method-grid {
   display: grid;
@@ -955,6 +1008,12 @@ footer {
     margin: 0 0 8px;
     padding-bottom: 2px;
     gap: 6px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .preset-bar::-webkit-scrollbar,
+  .selected-series::-webkit-scrollbar {
+    display: none;
   }
   .preset-label,
   .preset-status {
@@ -1000,6 +1059,8 @@ footer {
     overflow-x: auto;
     margin-bottom: 8px;
     padding-bottom: 2px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
   .series-chip {
     flex-shrink: 0;

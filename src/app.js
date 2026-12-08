@@ -1,7 +1,19 @@
 import { EVENTS } from "./events.js";
 import { installPreview } from "./preview.js";
-import { CATALOGUE, GROUPS, PRESETS } from "./catalogue.js";
-import { chartData, monthNumber, monthString } from "./data.js";
+import {
+  CATALOGUE,
+  GROUPS,
+  PRESETS,
+  SOURCE_URL,
+  API_BASE,
+} from "./catalogue.js";
+import {
+  chartData,
+  monthNumber,
+  monthString,
+  parseCSV,
+  normaliseRows,
+} from "./data.js";
 import {
   renderChart,
   chartPalette,
@@ -27,6 +39,7 @@ import {
   provenanceLabel,
   retainPayload,
   seriesSummary,
+  coverageOf,
   validateCoverage,
 } from "./data-state.js";
 import {
@@ -591,6 +604,7 @@ function render() {
     valid = true;
     $("chart").innerHTML = rendered.svg;
     $("hover").hidden = true;
+    $("crosshair").hidden = true;
     $("chartError").hidden = true;
     $("previewMeta").textContent =
       "Monthly observations · " +
@@ -649,7 +663,11 @@ function showStatus() {
 }
 async function fetchPayload(path) {
   const response = await fetch(path);
-  if (!response.ok) throw new Error("Data request failed.");
+  if (!response.ok) {
+    const error = new Error("Data request failed.");
+    error.status = response.status;
+    throw error;
+  }
   const data = await response.json();
   if (
     !Array.isArray(data.series) ||
@@ -661,15 +679,60 @@ async function fetchPayload(path) {
   validateCoverage(data.series, data.series);
   return data;
 }
+async function loadBundledSnapshot() {
+  const { SNAPSHOT } = await import("./snapshot.js");
+  return {
+    ...SNAPSHOT,
+    origin: "bundled",
+    refreshStatus: "idle",
+    coverage: coverageOf(SNAPSHOT.series),
+    appVersion: APP_VERSION,
+  };
+}
+async function fetchDirectIMF() {
+  const codes = CATALOGUE.map((series) => series.id).join("+");
+  const url = API_BASE + "G001." + codes + ".USD+INDEX.M";
+  const response = await fetch(url, {
+    headers: { Accept: "application/vnd.sdmx.data+csv;version=2.0" },
+    signal: AbortSignal.timeout(45000),
+  });
+  if (!response.ok) throw new Error("IMF response " + response.status);
+  const series = normaliseRows(parseCSV(await response.text()), CATALOGUE);
+  const coverage = validateCoverage(
+    series,
+    (apiPayload || payload || { series }).series,
+  );
+  return {
+    series,
+    coverage,
+    retrievedAt: new Date().toISOString(),
+    sourceUrl: SOURCE_URL,
+    apiUrl: url,
+    dataset: "IMF.RES:PCPS(9.0.0)",
+    frequency: "M",
+    origin: "api",
+    refreshStatus: "success",
+    snapshot: false,
+    fallback: false,
+    cached: false,
+    appVersion: APP_VERSION,
+  };
+}
 async function refresh(force = false) {
   if (refreshing || provenanceOf(payload || {}).origin === "frozen") return;
   refreshing = true;
   $("refresh").disabled = true;
   $("refresh").textContent = "Connecting to IMF…";
+  let staticHost = false;
   try {
-    const incoming = await fetchPayload(
-      "/api/data" + (force ? "?refresh=1" : ""),
-    );
+    let incoming;
+    try {
+      incoming = await fetchPayload("./api/data" + (force ? "?refresh=1" : ""));
+    } catch (error) {
+      if (error?.status !== 404) throw error;
+      staticHost = true;
+      incoming = await fetchDirectIMF();
+    }
     apiPayload = retainPayload(apiPayload, incoming);
     // A frozen briefing may have been opened while this request was in flight.
     if (provenanceOf(payload || {}).origin !== "frozen") {
@@ -686,6 +749,10 @@ async function refresh(force = false) {
         );
     }
   } catch {
+    if (staticHost && !force && payload) {
+      // Static hosts (e.g. GitHub Pages) have no /api/data proxy; keep the bundled snapshot quietly.
+      return;
+    }
     if (apiPayload) apiPayload = { ...apiPayload, refreshStatus: "failed" };
     if (payload && provenanceOf(payload).origin !== "frozen") {
       payload = { ...payload, refreshStatus: "failed" };
@@ -695,7 +762,11 @@ async function refresh(force = false) {
       $("dataStatus").textContent =
         "Data could not be loaded. Use Refresh IMF data to retry.";
     if (force)
-      notify("The connection failed. Available observations were retained.");
+      notify(
+        staticHost
+          ? "Live IMF refresh is blocked on static hosting. Showing the bundled snapshot."
+          : "The connection failed. Available observations were retained.",
+      );
   } finally {
     refreshing = false;
     $("refresh").textContent = "Refresh IMF data";
@@ -706,8 +777,17 @@ async function init() {
   syncFields();
   renderSaved();
   render();
+  let snapshot = null;
   try {
-    const snapshot = await fetchPayload("/api/snapshot");
+    snapshot = await fetchPayload("./api/snapshot");
+  } catch {
+    try {
+      snapshot = await loadBundledSnapshot();
+    } catch {
+      /* The live request can still recover. */
+    }
+  }
+  if (snapshot) {
     apiPayload = snapshot;
     if (!payload) {
       payload = snapshot;
@@ -716,8 +796,6 @@ async function init() {
       showStatus();
       render();
     }
-  } catch {
-    /* The live request can still recover. */
   }
   await refresh();
 }
@@ -1184,7 +1262,9 @@ $("useCurrent").addEventListener("click", async () => {
 
 $("chart").addEventListener("pointermove", (event) => {
   if (!rendered || !current || !valid) return;
-  const rect = $("chart").getBoundingClientRect();
+  const chart = $("chart");
+  const rect = chart.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
   const x = ((event.clientX - rect.left) / rect.width) * rendered.plot.W;
   const y = ((event.clientY - rect.top) / rect.height) * rendered.plot.H;
   if (
@@ -1194,32 +1274,72 @@ $("chart").addEventListener("pointermove", (event) => {
     y > rendered.plot.bottom
   ) {
     $("hover").hidden = true;
+    $("crosshair").hidden = true;
     return;
   }
+  const span = Math.max(1, current.end - current.start);
   const month = Math.round(
     current.start +
       ((x - rendered.plot.left) / (rendered.plot.right - rendered.plot.left)) *
-        (current.end - current.start),
+        span,
   );
+  const monthX =
+    rendered.plot.left +
+    ((month - current.start) / span) *
+      (rendered.plot.right - rendered.plot.left);
+  const crosshair = $("crosshair");
+  crosshair.style.left = (monthX / rendered.plot.W) * 100 + "%";
+  crosshair.style.top = (rendered.plot.top / rendered.plot.H) * 100 + "%";
+  crosshair.style.height =
+    ((rendered.plot.bottom - rendered.plot.top) / rendered.plot.H) * 100 + "%";
+  crosshair.hidden = false;
+
   const date = monthString(month),
     lines = [element("strong", "", dateLabel(date))];
-  for (const series of current.series) {
+  const palette = chartPalette(settings);
+  current.series.forEach((series, index) => {
     const point = series.points.find((item) => item.date === date);
-    lines.push(
+    const row = element("div", "hover-row");
+    const swatch = element("span", "hover-swatch");
+    swatch.style.backgroundColor =
+      settings.colours[series.id] || palette[index % palette.length];
+    row.append(
+      swatch,
+      element("span", "hover-name", series.name),
       element(
-        "div",
-        "",
-        series.name +
-          ": " +
-          (point?.value == null ? "No observation" : numberLabel(point.value)),
+        "span",
+        "hover-value",
+        point?.value == null ? "—" : numberLabel(point.value),
       ),
     );
-  }
-  $("hover").replaceChildren(...lines);
-  $("hover").hidden = false;
+    lines.push(row);
+  });
+  const hover = $("hover");
+  hover.replaceChildren(...lines);
+  hover.hidden = false;
+
+  // Place the tooltip beside the crosshair, flipping sides so it stays inside the card.
+  const pxX = (monthX / rendered.plot.W) * rect.width;
+  const pxY = event.clientY - rect.top;
+  const tipWidth = hover.offsetWidth;
+  const tipHeight = hover.offsetHeight;
+  const gap = 12;
+  const placeLeft = pxX + gap + tipWidth > rect.width - 8;
+  const left = placeLeft
+    ? Math.max(8, pxX - gap - tipWidth)
+    : Math.min(rect.width - tipWidth - 8, pxX + gap);
+  const plotTopPx = (rendered.plot.top / rendered.plot.H) * rect.height;
+  const plotBottomPx = (rendered.plot.bottom / rendered.plot.H) * rect.height;
+  const top = Math.max(
+    Math.max(8, plotTopPx),
+    Math.min(plotBottomPx - tipHeight, pxY - tipHeight / 2),
+  );
+  hover.style.left = Math.round(left) + "px";
+  hover.style.top = Math.round(top) + "px";
 });
 $("chart").addEventListener("pointerleave", () => {
   $("hover").hidden = true;
+  $("crosshair").hidden = true;
 });
 
 const updatePreview = installPreview({

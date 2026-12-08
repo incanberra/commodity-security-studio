@@ -45,9 +45,9 @@ while (queue.length) {
   assert.ok(body.length, path + " must not be empty");
   if (path.endsWith(".html")) {
     for (const match of body.matchAll(
-      /(?:src|href)="(\/(?:[^"]+\.(?:js|css)))"/g,
+      /(?:src|href)="((?:\.|\/)[^"]+\.(?:js|css))"/g,
     ))
-      queue.push(match[1]);
+      queue.push(new URL(match[1], "https://artifact.test" + path).pathname);
   } else if (path.endsWith(".js")) {
     for (const match of body.matchAll(/from\s+["'](\.[^"']+)["']/g)) {
       queue.push(new URL(match[1], "https://artifact.test" + path).pathname);
